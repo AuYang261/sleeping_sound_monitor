@@ -10,6 +10,7 @@ import androidx.work.workDataOf
 import com.auyang.sleepsounds.SleepSoundsApplication
 import com.auyang.sleepsounds.audio.AmplitudeEnvelopeStore
 import com.auyang.sleepsounds.audio.AudioLevelDecoder
+import com.auyang.sleepsounds.audio.DetectionConfig
 import com.auyang.sleepsounds.audio.EventDetector
 import com.auyang.sleepsounds.audio.LevelFrame
 import com.auyang.sleepsounds.audio.PcmLevelSource
@@ -87,7 +88,9 @@ class AnalysisWorker(
         }
 
         val thresholdDbfs = ThresholdScale.toDbfs(session.thresholdLevel)
-        val events = EventDetector().detect(frames, thresholdDbfs)
+        val events = EventDetector(
+            DetectionConfig(mergeGapMs = session.continuousSoundGapMs),
+        ).detect(frames, thresholdDbfs)
         repository.replaceEvents(
             sessionId = sessionId,
             events = events,

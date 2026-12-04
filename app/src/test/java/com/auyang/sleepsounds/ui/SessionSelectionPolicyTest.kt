@@ -42,4 +42,30 @@ class SessionSelectionPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `same session update preserves the user's continuous gap`() {
+        assertEquals(
+            12_300L,
+            SessionSelectionPolicy.continuousSoundGapMs(
+                currentSessionId = 4,
+                incomingSessionId = 4,
+                currentGapMs = 12_300,
+                persistedGapMs = 5_000,
+            ),
+        )
+    }
+
+    @Test
+    fun `opening another session loads its persisted continuous gap`() {
+        assertEquals(
+            5_000L,
+            SessionSelectionPolicy.continuousSoundGapMs(
+                currentSessionId = 4,
+                incomingSessionId = 5,
+                currentGapMs = 12_300,
+                persistedGapMs = 5_000,
+            ),
+        )
+    }
 }

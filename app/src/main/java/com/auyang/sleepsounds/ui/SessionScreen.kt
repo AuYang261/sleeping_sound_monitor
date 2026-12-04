@@ -48,15 +48,17 @@ import com.auyang.sleepsounds.audio.ThresholdScale
 import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SoundEventEntity
 import com.auyang.sleepsounds.data.SoundLabel
+import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 @Composable
 fun SessionScreen(
     state: SleepUiState,
     onBack: () -> Unit,
     onSetThreshold: (Int) -> Unit,
-    onApplyThreshold: () -> Unit,
-    onReanalyze: () -> Unit,
+    onSetContinuousSoundGap: (Long) -> Unit,
+    onApplyDetection: () -> Unit,
     onPlayFull: () -> Unit,
     onPlayEvent: (Long) -> Unit,
     onPause: () -> Unit,
@@ -162,7 +164,7 @@ fun SessionScreen(
                             Text("正在分析完整录音，原始文件不会被修改。")
                         }
                         SessionState.FAILED -> Text(
-                            "分析失败，可以点击“重新分析”重试。",
+                            "分析失败，可以使用下方的分析按钮重试。",
                             color = MaterialTheme.colorScheme.error,
                         )
                         SessionState.INTERRUPTED -> Text(
@@ -195,7 +197,8 @@ fun SessionScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("声音阈值", style = MaterialTheme.typography.titleLarge)
+                    Text("声音检测", style = MaterialTheme.typography.titleLarge)
+                    Text("音量阈值", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "滑块 ${state.thresholdLevel} · " +
                             "${ThresholdScale.toDbfs(state.thresholdLevel).toInt()} dBFS",
@@ -207,6 +210,25 @@ fun SessionScreen(
                         valueRange = 0f..100f,
                         steps = 99,
                     )
+                    Text("连续声音间隔阈值", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        String.format(
+                            Locale.US,
+                            "%.1f 秒",
+                            state.continuousSoundGapMs / 1_000.0,
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Slider(
+                        value = state.continuousSoundGapMs.toFloat(),
+                        onValueChange = {
+                            onSetContinuousSoundGap(
+                                (it / 100f).roundToLong() * 100L,
+                            )
+                        },
+                        valueRange = 0f..30_000f,
+                        steps = 299,
+                    )
                     Text(
                         when {
                             state.previewLoading -> "正在计算预计片段…"
@@ -216,22 +238,29 @@ fun SessionScreen(
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onApplyThreshold,
-                            enabled = state.chunks.isNotEmpty(),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text("应用阈值")
-                        }
-                        OutlinedButton(
-                            onClick = onReanalyze,
-                            enabled = state.chunks.isNotEmpty(),
-                            modifier = Modifier.weight(1f),
-                        ) {
+                    if (state.settingsDirty) {
+                        Text(
+                            "参数已修改，尚未应用",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Button(
+                        onClick = onApplyDetection,
+                        enabled = state.chunks.isNotEmpty() &&
+                            AnalysisButtonPolicy.enabled(session.state),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (session.state != SessionState.ANALYZING) {
                             Icon(Icons.Default.Refresh, contentDescription = null)
-                            Text("重新分析", modifier = Modifier.padding(start = 6.dp))
                         }
+                        Text(
+                            AnalysisButtonPolicy.label(
+                                sessionState = session.state,
+                                settingsDirty = state.settingsDirty,
+                            ),
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
                     }
                 }
             }

@@ -11,4 +11,15 @@ object SessionSelectionPolicy {
     } else {
         persistedThreshold ?: currentSliderLevel
     }
+
+    fun continuousSoundGapMs(
+        currentSessionId: Long?,
+        incomingSessionId: Long,
+        currentGapMs: Long,
+        persistedGapMs: Long?,
+    ): Long = if (currentSessionId == incomingSessionId) {
+        currentGapMs
+    } else {
+        persistedGapMs ?: currentGapMs
+    }
 }

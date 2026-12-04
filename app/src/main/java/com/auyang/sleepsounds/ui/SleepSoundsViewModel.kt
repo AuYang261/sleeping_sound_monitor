@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.auyang.sleepsounds.SleepSoundsApplication
 import com.auyang.sleepsounds.analysis.AnalysisWorker
 import com.auyang.sleepsounds.audio.AmplitudeEnvelopeStore
+import com.auyang.sleepsounds.audio.DetectionConfig
 import com.auyang.sleepsounds.audio.EventDetector
 import com.auyang.sleepsounds.audio.LevelFrame
 import com.auyang.sleepsounds.audio.SoundEvent
@@ -50,6 +51,8 @@ data class SleepUiState(
     val chunks: List<AudioChunkEntity> = emptyList(),
     val events: List<SoundEventEntity> = emptyList(),
     val thresholdLevel: Int = 50,
+    val continuousSoundGapMs: Long = 5_000,
+    val settingsDirty: Boolean = false,
     val previewEventCount: Int? = null,
     val previewLoading: Boolean = false,
     val auditionActive: Boolean = false,
@@ -139,17 +142,27 @@ class SleepSoundsViewModel(
             }.collect { (session, chunks, events) ->
                 mutableState.update {
                     val sessionChanged = it.selectedSession?.id != sessionId
+                    val chunksChanged = it.chunks != chunks
+                    val threshold = SessionSelectionPolicy.thresholdLevel(
+                        currentSessionId = it.selectedSession?.id,
+                        incomingSessionId = sessionId,
+                        currentSliderLevel = it.thresholdLevel,
+                        persistedThreshold = session?.thresholdLevel,
+                    )
+                    val continuousGap = SessionSelectionPolicy.continuousSoundGapMs(
+                        currentSessionId = it.selectedSession?.id,
+                        incomingSessionId = sessionId,
+                        currentGapMs = it.continuousSoundGapMs,
+                        persistedGapMs = session?.continuousSoundGapMs,
+                    )
                     it.copy(
                         selectedSession = session,
                         chunks = chunks,
                         events = events,
-                        thresholdLevel = SessionSelectionPolicy.thresholdLevel(
-                            currentSessionId = it.selectedSession?.id,
-                            incomingSessionId = sessionId,
-                            currentSliderLevel = it.thresholdLevel,
-                            persistedThreshold = session?.thresholdLevel,
-                        ),
-                        previewEventCount = if (sessionChanged) {
+                        thresholdLevel = threshold,
+                        continuousSoundGapMs = continuousGap,
+                        settingsDirty = isSettingsDirty(threshold, continuousGap, session),
+                        previewEventCount = if (sessionChanged || chunksChanged) {
                             null
                         } else {
                             it.previewEventCount
@@ -157,7 +170,10 @@ class SleepSoundsViewModel(
                     )
                 }
                 if (session != null && mutableState.value.previewEventCount == null) {
-                    previewThreshold(session.thresholdLevel)
+                    previewDetection(
+                        thresholdLevel = mutableState.value.thresholdLevel,
+                        continuousSoundGapMs = mutableState.value.continuousSoundGapMs,
+                    )
                 }
             }
         }
@@ -166,27 +182,52 @@ class SleepSoundsViewModel(
     fun setThresholdLevel(level: Int) {
         val clamped = level.coerceIn(0, 100)
         mutableState.update {
-            it.copy(thresholdLevel = clamped, previewLoading = true)
+            it.copy(
+                thresholdLevel = clamped,
+                settingsDirty = isSettingsDirty(
+                    threshold = clamped,
+                    gapMs = it.continuousSoundGapMs,
+                    session = it.selectedSession,
+                ),
+                previewLoading = true,
+            )
         }
-        previewThreshold(clamped)
+        previewDetection(
+            thresholdLevel = clamped,
+            continuousSoundGapMs = mutableState.value.continuousSoundGapMs,
+        )
     }
 
-    fun applyThresholdAndAnalyze() {
+    fun setContinuousSoundGapMs(gapMs: Long) {
+        val clamped = (((gapMs + 50L) / 100L) * 100L).coerceIn(0, 30_000)
+        mutableState.update {
+            it.copy(
+                continuousSoundGapMs = clamped,
+                settingsDirty = isSettingsDirty(
+                    threshold = it.thresholdLevel,
+                    gapMs = clamped,
+                    session = it.selectedSession,
+                ),
+                previewLoading = true,
+            )
+        }
+        previewDetection(
+            thresholdLevel = mutableState.value.thresholdLevel,
+            continuousSoundGapMs = clamped,
+        )
+    }
+
+    fun applyDetectionSettingsAndAnalyze() {
         val session = mutableState.value.selectedSession ?: return
         val level = mutableState.value.thresholdLevel
+        val gapMs = mutableState.value.continuousSoundGapMs
         viewModelScope.launch {
-            repository.updateThreshold(session.id, level)
+            repository.updateDetectionSettings(session.id, level, gapMs)
             AnalysisWorker.enqueue(app, session.id)
-            showMessage("已按 ${ThresholdScale.toDbfs(level).toInt()} dBFS 重新分析")
-        }
-    }
-
-    fun reanalyze() {
-        val session = mutableState.value.selectedSession ?: return
-        viewModelScope.launch {
-            repository.updateThreshold(session.id, mutableState.value.thresholdLevel)
-            AnalysisWorker.enqueue(app, session.id)
-            showMessage("已开始重新分析")
+            showMessage(
+                "已按 ${ThresholdScale.toDbfs(level).toInt()} dBFS、" +
+                    "${gapMs / 1_000.0} 秒间隔重新分析",
+            )
         }
     }
 
@@ -257,6 +298,8 @@ class SleepSoundsViewModel(
                         chunks = emptyList(),
                         events = emptyList(),
                         thresholdLevel = 50,
+                        continuousSoundGapMs = 5_000,
+                        settingsDirty = false,
                         previewEventCount = null,
                     )
                 }
@@ -295,7 +338,7 @@ class SleepSoundsViewModel(
         super.onCleared()
     }
 
-    private fun previewThreshold(level: Int) {
+    private fun previewDetection(thresholdLevel: Int, continuousSoundGapMs: Long) {
         val session = mutableState.value.selectedSession ?: return
         val chunks = mutableState.value.chunks
         previewJob?.cancel()
@@ -312,8 +355,10 @@ class SleepSoundsViewModel(
                             ),
                         )
                     }
-                    EventDetector()
-                        .detect(frames, ThresholdScale.toDbfs(level))
+                    EventDetector(
+                        DetectionConfig(mergeGapMs = continuousSoundGapMs),
+                    )
+                        .detect(frames, ThresholdScale.toDbfs(thresholdLevel))
                         .size
                 }.getOrNull()
             }
@@ -404,6 +449,16 @@ class SleepSoundsViewModel(
     private fun showMessage(message: String) {
         mutableState.update { it.copy(message = message) }
     }
+
+    private fun isSettingsDirty(
+        threshold: Int,
+        gapMs: Long,
+        session: SleepSessionEntity?,
+    ): Boolean = session != null &&
+        (
+            threshold != session.thresholdLevel ||
+                gapMs != session.continuousSoundGapMs
+            )
 
     companion object {
         fun factory(app: SleepSoundsApplication): ViewModelProvider.Factory =
