@@ -351,7 +351,7 @@ private fun EventCard(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "持续 ${((event.endMs - event.startMs) / 1_000).coerceAtLeast(1)} 秒 · " +
+                        "持续 ${UiFormatters.eventDuration(event.endMs - event.startMs)} · " +
                             "峰值 ${event.peakDbfs.toInt()} dBFS",
                         style = MaterialTheme.typography.bodySmall,
                     )

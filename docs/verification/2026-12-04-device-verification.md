@@ -17,10 +17,10 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 | 项目 | 结果 |
 | --- | --- |
 | 干净构建 | PASS，`BUILD SUCCESSFUL` |
-| JVM/Robolectric 测试 | PASS，53 tests，0 failures |
+| JVM/Robolectric 测试 | PASS，54 tests，0 failures |
 | Android Lint | PASS，0 errors |
-| APK | 64,242,289 bytes |
-| SHA-256 | `F1F70FA0E9DDE6D5B9F13B4B87ADA0684DB99D54A1B9BB0BADC032EE66076F2B` |
+| APK | 64,482,393 bytes |
+| SHA-256 | `7AB78F435EE60C206EC1FCDB4C4C6C1C4D0F9C3E7A837B79F79FED542785FC33` |
 
 测试覆盖：
 
@@ -44,7 +44,7 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 - 序列号：`3AP0224B14123995`
 - 系统报告：Android 12 / API 31
 - APK 安装和覆盖升级：PASS
-- 最终安装包与本地构建 APK 的 SHA-256 完全一致：`F1F70FA0E9DDE6D5B9F13B4B87ADA0684DB99D54A1B9BB0BADC032EE66076F2B`
+- 最终安装包与本地构建 APK 的 SHA-256 完全一致：`7AB78F435EE60C206EC1FCDB4C4C6C1C4D0F9C3E7A837B79F79FED542785FC33`
 - 应用冷启动和页面导航：PASS
 - 应用自身 AndroidRuntime 崩溃：未发现
 
@@ -78,6 +78,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - [x] 会话详情同时显示“音量阈值”和“连续声音间隔阈值”，范围 0–30 秒。
 - [x] “应用阈值”和“重新分析”已合并为一个动态分析按钮。
 - [x] 参数修改时显示“应用并重新分析”，参数已保存时显示“重新分析”；用户调整的间隔值在重新打开会话后恢复。
+- [x] 89 秒长事件使用“1 分 29 秒”的易读时长格式显示。
 
 ### 中断和恢复
 

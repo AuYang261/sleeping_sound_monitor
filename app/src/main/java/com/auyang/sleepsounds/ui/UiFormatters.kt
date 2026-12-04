@@ -29,4 +29,18 @@ object UiFormatters {
             )
         }
     }
+
+    fun eventDuration(milliseconds: Long): String {
+        val totalSeconds = milliseconds.coerceAtLeast(0) / 1_000L
+        val hours = totalSeconds / 3_600
+        val minutes = totalSeconds % 3_600 / 60
+        val seconds = totalSeconds % 60
+        return when {
+            hours > 0 && minutes > 0 -> "$hours 小时 $minutes 分"
+            hours > 0 -> "$hours 小时"
+            minutes > 0 && seconds > 0 -> "$minutes 分 $seconds 秒"
+            minutes > 0 -> "$minutes 分钟"
+            else -> "$seconds 秒"
+        }
+    }
 }

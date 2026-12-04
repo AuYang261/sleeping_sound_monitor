@@ -20,4 +20,11 @@ class UiFormattersTest {
         assertEquals("500 MB", UiFormatters.storage(500 * megabyte))
         assertEquals("1.5 GB", UiFormatters.storage(gigabyte + gigabyte / 2))
     }
+
+    @Test
+    fun `event duration stays readable for long continuous sounds`() {
+        assertEquals("59 秒", UiFormatters.eventDuration(59_000))
+        assertEquals("1 分 29 秒", UiFormatters.eventDuration(89_000))
+        assertEquals("2 小时 3 分", UiFormatters.eventDuration(7_380_000))
+    }
 }
