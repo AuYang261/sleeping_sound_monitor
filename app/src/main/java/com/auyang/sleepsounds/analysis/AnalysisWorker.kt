@@ -17,6 +17,7 @@ import com.auyang.sleepsounds.audio.ThresholdScale
 import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SleepRepository
 import java.io.File
+import kotlinx.coroutines.CancellationException
 
 class AnalysisWorker(
     appContext: Context,
@@ -35,6 +36,8 @@ class AnalysisWorker(
                 sessionId = sessionId,
             )
             Result.success()
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             repository.updateSessionState(
                 sessionId = sessionId,

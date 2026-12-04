@@ -42,6 +42,7 @@ class SleepRecorderService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val recorderMutex = Mutex()
     private val stopping = AtomicBoolean(false)
+    private val startInProgress = AtomicBoolean(false)
 
     private lateinit var repository: SleepRepository
     private lateinit var controller: RecorderController
@@ -116,33 +117,38 @@ class SleepRecorderService : Service() {
     }
 
     private suspend fun startOrRecoverRecording() {
-        if (recorder != null) return
+        if (recorder != null || !startInProgress.compareAndSet(false, true)) return
+        try {
+            if (stopping.get()) return
+            val restored = repository.resumeLatestRecording()
+            val session = restored.session ?: run {
+                val newSessionId = repository.createSession(
+                    startedAtEpochMs = Instant.now().toEpochMilli(),
+                    thresholdLevel = thresholdLevel,
+                )
+                return@run repository.getSession(newSessionId)!!
+            }
 
-        val restored = repository.resumeLatestRecording()
-        val session = restored.session ?: run {
-            val newSessionId = repository.createSession(
-                startedAtEpochMs = Instant.now().toEpochMilli(),
-                thresholdLevel = thresholdLevel,
-            )
-            return@run repository.getSession(newSessionId)!!
+            sessionId = session.id
+            sessionStartedAtEpochMs = session.startedAtEpochMs
+            thresholdLevel = session.thresholdLevel
+            val lastChunk = restored.chunks.maxByOrNull { it.chunkIndex }
+            chunkIndex = (lastChunk?.chunkIndex ?: -1) + 1
+            chunkStartMs = lastChunk?.let { it.startMs + it.durationMs } ?: 0L
+
+            if (!requestAudioFocus()) {
+                gaps += "无法获取音频焦点"
+            }
+            acquireWakeLock()
+            startChunk()
+            startTicker()
+        } finally {
+            startInProgress.set(false)
         }
-
-        sessionId = session.id
-        sessionStartedAtEpochMs = session.startedAtEpochMs
-        thresholdLevel = session.thresholdLevel
-        val lastChunk = restored.chunks.maxByOrNull { it.chunkIndex }
-        chunkIndex = (lastChunk?.chunkIndex ?: -1) + 1
-        chunkStartMs = lastChunk?.let { it.startMs + it.durationMs } ?: 0L
-
-        if (!requestAudioFocus()) {
-            gaps += "无法获取音频焦点"
-        }
-        acquireWakeLock()
-        startChunk()
-        startTicker()
     }
 
     private fun startChunk() {
+        if (stopping.get()) return
         val activeSessionId = sessionId ?: return
         val output = File(
             repository.fullAudioDirectory(activeSessionId),
@@ -195,11 +201,13 @@ class SleepRecorderService : Service() {
                 setOnErrorListener { _, _, _ ->
                     serviceScope.launch {
                         recorderMutex.withLock {
-                            finishCurrentChunkLocked()
+                            finishAndAdvanceChunkLocked()
                             recordGap("麦克风意外中断")
                         }
                         delay(2_000)
-                        recorderMutex.withLock { startChunk() }
+                        recorderMutex.withLock {
+                            if (recorder == null) startChunk()
+                        }
                     }
                 }
                 prepare()
@@ -244,7 +252,7 @@ class SleepRecorderService : Service() {
                     }
                     chunkElapsed >= CHUNK_DURATION_MS -> {
                         recorderMutex.withLock {
-                            rotateChunkLocked()
+                            finishAndAdvanceChunkLocked()
                             startChunk()
                         }
                     }
@@ -253,15 +261,14 @@ class SleepRecorderService : Service() {
         }
     }
 
-    private suspend fun rotateChunkLocked() {
-        finishCurrentChunkLocked()
-        chunkIndex += 1
+    private suspend fun finishAndAdvanceChunkLocked() {
+        if (finishCurrentChunkLocked()) chunkIndex += 1
     }
 
-    private suspend fun finishCurrentChunkLocked() {
-        val activeRecorder = recorder ?: return
+    private suspend fun finishCurrentChunkLocked(): Boolean {
+        val activeRecorder = recorder ?: return false
         val file = currentChunkFile
-        val activeSessionId = sessionId ?: return
+        val activeSessionId = sessionId
         val duration = (
             android.os.SystemClock.elapsedRealtime() - chunkStartedAtElapsed
             ).coerceAtLeast(0)
@@ -273,17 +280,20 @@ class SleepRecorderService : Service() {
         runCatching { activeRecorder.release() }
 
         if (file != null && file.isFile && file.length() > 0) {
-            repository.appendChunk(
-                sessionId = activeSessionId,
-                chunkIndex = chunkIndex,
-                fileName = file.name,
-                startMs = chunkStartMs,
-                durationMs = duration,
-            )
+            if (activeSessionId != null) {
+                repository.appendChunk(
+                    sessionId = activeSessionId,
+                    chunkIndex = chunkIndex,
+                    fileName = file.name,
+                    startMs = chunkStartMs,
+                    durationMs = duration,
+                )
+            }
             chunkStartMs += duration
         } else if (!stoppedCleanly) {
             recordGap("第 ${chunkIndex + 1} 段未完整写入")
         }
+        return true
     }
 
     private suspend fun stopRecording(message: String) {
@@ -345,14 +355,16 @@ class SleepRecorderService : Service() {
                 if (focusChange <= AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                     serviceScope.launch {
                         recorderMutex.withLock {
-                            finishCurrentChunkLocked()
+                            finishAndAdvanceChunkLocked()
                             recordGap("音频焦点被其他应用占用")
                         }
                     }
                 } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
                     serviceScope.launch {
                         delay(1_000)
-                        recorderMutex.withLock { startChunk() }
+                        recorderMutex.withLock {
+                            if (!stopping.get() && recorder == null) startChunk()
+                        }
                     }
                 }
             }
