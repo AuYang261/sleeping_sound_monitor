@@ -20,7 +20,7 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 | JVM/Robolectric 测试 | PASS，53 tests，0 failures |
 | Android Lint | PASS，0 errors |
 | APK | 64,242,289 bytes |
-| SHA-256 | `D4AD704A017BE382B085FEEB4EA8D07D973557DD9D0ECF6F05D60D50754F4C61` |
+| SHA-256 | `F1F70FA0E9DDE6D5B9F13B4B87ADA0684DB99D54A1B9BB0BADC032EE66076F2B` |
 
 测试覆盖：
 
@@ -44,7 +44,7 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 - 序列号：`3AP0224B14123995`
 - 系统报告：Android 12 / API 31
 - APK 安装和覆盖升级：PASS
-- 最终安装包与本地构建 APK 的 SHA-256 完全一致：`D4AD704A017BE382B085FEEB4EA8D07D973557DD9D0ECF6F05D60D50754F4C61`
+- 最终安装包与本地构建 APK 的 SHA-256 完全一致：`F1F70FA0E9DDE6D5B9F13B4B87ADA0684DB99D54A1B9BB0BADC032EE66076F2B`
 - 应用冷启动和页面导航：PASS
 - 应用自身 AndroidRuntime 崩溃：未发现
 
