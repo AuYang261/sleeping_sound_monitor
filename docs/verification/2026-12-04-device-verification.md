@@ -17,15 +17,15 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 | 项目 | 结果 |
 | --- | --- |
 | 干净构建 | PASS，`BUILD SUCCESSFUL` |
-| JVM/Robolectric 测试 | PASS，42 tests，0 failures |
+| JVM/Robolectric 测试 | PASS，53 tests，0 failures |
 | Android Lint | PASS，0 errors |
 | APK | 64,242,289 bytes |
-| SHA-256 | `C53217516E808DC40885F837B60CA99D4F8CA0FF6879AA87C34B06BD2C6905E1` |
+| SHA-256 | `D4AD704A017BE382B085FEEB4EA8D07D973557DD9D0ECF6F05D60D50754F4C61` |
 
 测试覆盖：
 
 - 阈值分段映射与 101 个滑块值往返。
-- 290/300 ms 起音、1.5 秒合并边界、60 秒拆分、20 分钟跨边界。
+- 290/300 ms 起音、5 秒连续声音间隔边界、无事件时长上限、20 分钟与八小时跨边界。
 - 实际录音中断后按墙钟时间保留空缺，不把缺失音频与前后声音合并。
 - Room 会话、分块、事件、八小时时间戳、级联删除和失败事务回滚。
 - 分析错误与录音中断说明分离，重新分析成功后可清除旧错误。
@@ -33,7 +33,8 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 - 30 ms 音量帧、-96 dBFS 静音下限、包络磁盘往返和损坏拒绝。
 - 10 分钟与 20 分钟时间轴边界及跨分块事件覆盖。
 - 界面时长和存储格式化边界。
-- 会话收到事件更新时保留用户当前阈值，切换会话时才加载新会话的持久化阈值。
+- 会话收到事件更新时保留用户当前检测参数，切换会话时才加载新会话的持久化参数。
+- 单一分析按钮在“应用并重新分析”“重试分析”“正在分析…”和“重新分析”之间正确切换。
 
 ## Mate 70 实机验证
 
@@ -43,7 +44,7 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 - 序列号：`3AP0224B14123995`
 - 系统报告：Android 12 / API 31
 - APK 安装和覆盖升级：PASS
-- 最终安装包与本地构建 APK 的 SHA-256 完全一致：`C53217516E808DC40885F837B60CA99D4F8CA0FF6879AA87C34B06BD2C6905E1`
+- 最终安装包与本地构建 APK 的 SHA-256 完全一致：`D4AD704A017BE382B085FEEB4EA8D07D973557DD9D0ECF6F05D60D50754F4C61`
 - 应用冷启动和页面导航：PASS
 - 应用自身 AndroidRuntime 崩溃：未发现
 
@@ -73,6 +74,10 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - [x] 标记“打呼噜”成功。
 - [x] 15 秒环境试听能够录音、自动播放并在播放结束后删除临时文件。
 - [x] 删除整次录音后，数据库会话、M4A 和包络目录均从应用内部删除。
+- [x] 连续声音不再按 60 秒拆分：实机 114 秒会话检测到一条持续 89 秒的事件。
+- [x] 会话详情同时显示“音量阈值”和“连续声音间隔阈值”，范围 0–30 秒。
+- [x] “应用阈值”和“重新分析”已合并为一个动态分析按钮。
+- [x] 参数修改时显示“应用并重新分析”，参数已保存时显示“重新分析”；用户调整的间隔值在重新打开会话后恢复。
 
 ### 中断和恢复
 

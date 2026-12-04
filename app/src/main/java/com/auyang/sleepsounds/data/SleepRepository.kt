@@ -136,10 +136,6 @@ class SleepRepository(
         )
     }
 
-    suspend fun updateThreshold(sessionId: Long, thresholdLevel: Int) {
-        dao.updateThreshold(sessionId, thresholdLevel)
-    }
-
     suspend fun updateDetectionSettings(
         sessionId: Long,
         thresholdLevel: Int,

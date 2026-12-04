@@ -22,7 +22,6 @@ import com.auyang.sleepsounds.audio.LevelFrame
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
 import com.auyang.sleepsounds.data.AudioChunkEntity
-import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SleepSessionEntity
 import com.auyang.sleepsounds.data.SoundEventEntity
 import com.auyang.sleepsounds.data.SoundLabel
