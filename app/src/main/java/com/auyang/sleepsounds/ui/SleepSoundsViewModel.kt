@@ -138,15 +138,18 @@ class SleepSoundsViewModel(
                 Triple(session, chunks, events)
             }.collect { (session, chunks, events) ->
                 mutableState.update {
+                    val sessionChanged = it.selectedSession?.id != sessionId
                     it.copy(
                         selectedSession = session,
                         chunks = chunks,
                         events = events,
-                        thresholdLevel = session?.thresholdLevel
-                            ?: it.thresholdLevel,
-                        previewEventCount = if (
-                            it.selectedSession?.id != sessionId
-                        ) {
+                        thresholdLevel = SessionSelectionPolicy.thresholdLevel(
+                            currentSessionId = it.selectedSession?.id,
+                            incomingSessionId = sessionId,
+                            currentSliderLevel = it.thresholdLevel,
+                            persistedThreshold = session?.thresholdLevel,
+                        ),
+                        previewEventCount = if (sessionChanged) {
                             null
                         } else {
                             it.previewEventCount

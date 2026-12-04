@@ -90,3 +90,5 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - 当前没有自动清理、云同步或自动上传。
 
 详细验收记录见 [设备验证记录](docs/verification/2026-12-04-device-verification.md)。
+
+带 Mate 70 实机按钮标注的完整教程见 [夜声记录使用说明](docs/guides/user-guide.md)。
