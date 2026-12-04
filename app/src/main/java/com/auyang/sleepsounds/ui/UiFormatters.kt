@@ -1,0 +1,32 @@
+package com.auyang.sleepsounds.ui
+
+import java.util.Locale
+
+object UiFormatters {
+    fun duration(milliseconds: Long): String {
+        val totalSeconds = (milliseconds.coerceAtLeast(0) / 1_000L)
+        val hours = totalSeconds / 3_600
+        val minutes = totalSeconds % 3_600 / 60
+        val seconds = totalSeconds % 60
+        return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+    }
+
+    fun storage(bytes: Long): String {
+        if (bytes <= 0) return "0 B"
+        val megabyte = 1024.0 * 1024.0
+        val gigabyte = megabyte * 1024.0
+        return when {
+            bytes < megabyte -> "${(bytes / 1024.0).toLong().coerceAtLeast(0)} KB"
+            bytes < gigabyte -> String.format(
+                Locale.US,
+                "%.0f MB",
+                bytes / megabyte,
+            )
+            else -> String.format(
+                Locale.US,
+                "%.1f GB",
+                bytes / gigabyte,
+            )
+        }
+    }
+}

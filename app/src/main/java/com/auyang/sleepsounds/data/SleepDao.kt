@@ -15,6 +15,9 @@ interface SleepDao {
     @Query("SELECT * FROM sleep_sessions WHERE id = :sessionId")
     suspend fun getSession(sessionId: Long): SleepSessionEntity?
 
+    @Query("SELECT * FROM sleep_sessions WHERE id = :sessionId")
+    fun observeSession(sessionId: Long): Flow<SleepSessionEntity?>
+
     @Query("SELECT * FROM sleep_sessions ORDER BY startedAtEpochMs DESC")
     suspend fun getSessions(): List<SleepSessionEntity>
 

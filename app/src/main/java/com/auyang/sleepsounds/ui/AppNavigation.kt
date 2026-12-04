@@ -1,0 +1,124 @@
+package com.auyang.sleepsounds.ui
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+
+@Composable
+fun SleepSoundsApp(
+    viewModel: SleepSoundsViewModel,
+    onRequestPermissions: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LaunchedEffect(state.message) {
+        val message = state.message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.clearMessage()
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { contentPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
+            modifier = Modifier.padding(contentPadding),
+        ) {
+            composable(Routes.HOME) {
+                HomeScreen(
+                    state = state,
+                    onRequestPermissions = onRequestPermissions,
+                    onOpenAppSettings = {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}"),
+                            ),
+                        )
+                    },
+                    onStartRecording = {
+                        viewModel.startRecording()
+                        navController.navigate(Routes.RECORDING)
+                    },
+                    onOpenRecording = {
+                        navController.navigate(Routes.RECORDING)
+                    },
+                    onOpenSession = { sessionId ->
+                        viewModel.selectSession(sessionId)
+                        navController.navigate("${Routes.SESSION}/$sessionId")
+                    },
+                    onToggleAudition = viewModel::startOrFinishAudition,
+                    onLeave = viewModel::cancelAuditionForNavigation,
+                )
+            }
+
+            composable(Routes.RECORDING) {
+                RecordingScreen(
+                    state = state,
+                    onStop = {
+                        viewModel.stopRecording()
+                        navController.popBackStack(Routes.HOME, inclusive = false)
+                    },
+                    onBack = {
+                        navController.popBackStack(Routes.HOME, inclusive = false)
+                    },
+                )
+            }
+
+            composable(
+                route = "${Routes.SESSION}/{sessionId}",
+                arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
+            ) { entry ->
+                val sessionId = entry.arguments?.getLong("sessionId") ?: return@composable
+                LaunchedEffect(sessionId) {
+                    viewModel.selectSession(sessionId)
+                }
+                SessionScreen(
+                    state = state,
+                    onBack = { navController.popBackStack() },
+                    onSetThreshold = viewModel::setThresholdLevel,
+                    onApplyThreshold = viewModel::applyThresholdAndAnalyze,
+                    onReanalyze = viewModel::reanalyze,
+                    onPlayFull = viewModel::playFullRecording,
+                    onPlayEvent = viewModel::playEvent,
+                    onPause = viewModel::pausePlayback,
+                    onExport = viewModel::exportEvent,
+                    onSetLabel = viewModel::setEventLabel,
+                    onDelete = {
+                        viewModel.deleteSelectedSession {
+                            navController.popBackStack(Routes.HOME, inclusive = false)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+private object Routes {
+    const val HOME = "home"
+    const val RECORDING = "recording"
+    const val SESSION = "session"
+}

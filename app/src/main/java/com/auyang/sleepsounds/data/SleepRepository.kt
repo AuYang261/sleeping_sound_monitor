@@ -19,6 +19,9 @@ class SleepRepository(
     fun observeChunks(sessionId: Long): Flow<List<AudioChunkEntity>> =
         dao.observeChunks(sessionId)
 
+    fun observeSession(sessionId: Long): Flow<SleepSessionEntity?> =
+        dao.observeSession(sessionId)
+
     fun observeEvents(sessionId: Long): Flow<List<SoundEventEntity>> =
         dao.observeEvents(sessionId)
 
@@ -130,6 +133,10 @@ class SleepRepository(
             },
             thresholdLevel = thresholdLevel,
         )
+    }
+
+    suspend fun updateThreshold(sessionId: Long, thresholdLevel: Int) {
+        dao.updateThreshold(sessionId, thresholdLevel)
     }
 
     suspend fun setEventLabel(eventId: Long, label: SoundLabel?) {

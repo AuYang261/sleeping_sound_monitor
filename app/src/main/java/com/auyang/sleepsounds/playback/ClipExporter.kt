@@ -79,11 +79,22 @@ class ClipExporter {
                             sampleBuffer.position(0)
                             sampleBuffer.limit(size)
                             if (sampleTimeUs >= localStartUs) {
+                                var bufferFlags = 0
+                                if (
+                                    extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                                ) {
+                                    bufferFlags = bufferFlags or MediaCodec.BUFFER_FLAG_KEY_FRAME
+                                }
+                                if (
+                                    extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME != 0
+                                ) {
+                                    bufferFlags = bufferFlags or MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+                                }
                                 info.set(
                                     0,
                                     size,
                                     (sampleTimeUs + globalShiftUs).coerceAtLeast(0),
-                                    extractor.sampleFlags,
+                                    bufferFlags,
                                 )
                                 muxer!!.writeSampleData(outputTrack, sampleBuffer, info)
                                 samplesWritten += 1

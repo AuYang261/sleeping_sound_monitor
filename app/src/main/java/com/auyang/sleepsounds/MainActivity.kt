@@ -1,52 +1,48 @@
 package com.auyang.sleepsounds
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.auyang.sleepsounds.ui.SleepSoundsApp
+import com.auyang.sleepsounds.ui.SleepSoundsViewModel
 import com.auyang.sleepsounds.ui.theme.SleepSoundsTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            SleepSoundsTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    WelcomeScreen()
+            val app = application as SleepSoundsApplication
+            val sleepViewModel: SleepSoundsViewModel = viewModel(
+                factory = SleepSoundsViewModel.factory(app),
+            )
+            val context = LocalContext.current
+            val permissions = buildList {
+                add(Manifest.permission.RECORD_AUDIO)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    add(Manifest.permission.POST_NOTIFICATIONS)
                 }
+            }.toTypedArray()
+            val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestMultiplePermissions(),
+            ) {
+                sleepViewModel.updatePermissions(context)
+            }
+            LaunchedEffect(context) {
+                sleepViewModel.updatePermissions(context)
+            }
+            SleepSoundsTheme {
+                SleepSoundsApp(
+                    viewModel = sleepViewModel,
+                    onRequestPermissions = { permissionLauncher.launch(permissions) },
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun WelcomeScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "夜声记录",
-            style = MaterialTheme.typography.headlineLarge,
-        )
-        Text(
-            text = "整夜录音，醒来后回听有声片段",
-            modifier = Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.bodyLarge,
-        )
     }
 }
 
