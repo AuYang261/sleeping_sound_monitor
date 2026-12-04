@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.auyang.sleepsounds.MainActivity
 import com.auyang.sleepsounds.SleepSoundsApplication
+import com.auyang.sleepsounds.analysis.AnalysisWorker
 import com.auyang.sleepsounds.data.AudioChunkEntity
 import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SleepRepository
@@ -298,6 +299,7 @@ class SleepRecorderService : Service() {
                 state = if (gaps.isEmpty()) SessionState.RECORDED else SessionState.INTERRUPTED,
                 gapSummary = gaps.joinToString("；"),
             )
+            AnalysisWorker.enqueue(this, id)
         }
         controller.update {
             it.copy(
