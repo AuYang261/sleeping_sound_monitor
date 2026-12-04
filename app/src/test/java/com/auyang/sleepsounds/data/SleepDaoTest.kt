@@ -1,0 +1,149 @@
+package com.auyang.sleepsounds.data
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SleepDaoTest {
+    private lateinit var database: AppDatabase
+    private lateinit var dao: SleepDao
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        dao = database.sleepDao()
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `session with chunks and events survives round trip`() = runTest {
+        val sessionId = dao.insertSession(session())
+        dao.insertChunk(chunk(sessionId = sessionId))
+        dao.insertEvent(event(sessionId = sessionId, startMs = 123_456, endMs = 126_456))
+
+        assertEquals(1, dao.getSessions().size)
+        assertEquals(1, dao.getChunks(sessionId).size)
+        assertEquals(126_456, dao.getEvents(sessionId).single().endMs)
+    }
+
+    @Test
+    fun `event replacement is atomic when an insert fails`() = runTest {
+        val sessionId = dao.insertSession(session())
+        val original = event(
+            id = 1,
+            sessionId = sessionId,
+            startMs = 1_000,
+            endMs = 2_000,
+        )
+        dao.insertEvent(original)
+        val duplicateId = event(
+            id = 9,
+            sessionId = sessionId,
+            startMs = 3_000,
+            endMs = 4_000,
+        )
+
+        runCatching {
+            dao.replaceEvents(
+                sessionId = sessionId,
+                events = listOf(duplicateId, duplicateId.copy(startMs = 5_000, endMs = 6_000)),
+                thresholdLevel = 80,
+            )
+        }
+
+        assertEquals(listOf(original), dao.getEvents(sessionId))
+        assertEquals(50, dao.getSession(sessionId)?.thresholdLevel)
+    }
+
+    @Test
+    fun `timestamps above eight hours round trip exactly`() = runTest {
+        val sessionId = dao.insertSession(session(startedAtEpochMs = 10_000))
+        val startMs = 8 * 60 * 60 * 1_000L + 123
+        val eventId = dao.insertEvent(
+            event(
+                sessionId = sessionId,
+                startMs = startMs,
+                endMs = startMs + 5_000,
+            ),
+        )
+
+        val restored = dao.getEvents(sessionId).single { it.id == eventId }
+
+        assertEquals(startMs, restored.startMs)
+        assertEquals(startMs + 5_000, restored.endMs)
+    }
+
+    @Test
+    fun `deleting a session cascades to chunks and events`() = runTest {
+        val sessionId = dao.insertSession(session())
+        dao.insertChunk(chunk(sessionId = sessionId))
+        dao.insertEvent(event(sessionId = sessionId))
+
+        dao.deleteSession(sessionId)
+
+        assertNull(dao.getSession(sessionId))
+        assertEquals(emptyList<AudioChunkEntity>(), dao.getChunks(sessionId))
+        assertEquals(emptyList<SoundEventEntity>(), dao.getEvents(sessionId))
+    }
+
+    @Test
+    fun `chunk index is unique within a session`() = runTest {
+        val firstSession = dao.insertSession(session())
+        val secondSession = dao.insertSession(session(startedAtEpochMs = 20_000))
+        dao.insertChunk(chunk(sessionId = firstSession, chunkIndex = 0))
+        dao.insertChunk(chunk(sessionId = secondSession, chunkIndex = 0))
+
+        val result = runCatching {
+            dao.insertChunk(chunk(sessionId = firstSession, chunkIndex = 0))
+        }
+
+        assertEquals(true, result.isFailure)
+        assertNotNull(dao.getSession(firstSession))
+    }
+
+    private fun session(startedAtEpochMs: Long = 1_000) = SleepSessionEntity(
+        startedAtEpochMs = startedAtEpochMs,
+        state = SessionState.RECORDING,
+    )
+
+    private fun chunk(sessionId: Long, chunkIndex: Int = 0) = AudioChunkEntity(
+        sessionId = sessionId,
+        chunkIndex = chunkIndex,
+        fileName = "chunk-$chunkIndex.m4a",
+        startMs = chunkIndex * 600_000L,
+        durationMs = 600_000,
+    )
+
+    private fun event(
+        id: Long = 0,
+        sessionId: Long,
+        startMs: Long = 1_000,
+        endMs: Long = 2_000,
+    ) = SoundEventEntity(
+        id = id,
+        sessionId = sessionId,
+        startMs = startMs,
+        endMs = endMs,
+        peakDbfs = -12f,
+        analysisVersion = 1,
+        userLabel = null,
+    )
+}

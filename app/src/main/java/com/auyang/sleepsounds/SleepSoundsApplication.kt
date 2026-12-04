@@ -1,6 +1,14 @@
 package com.auyang.sleepsounds
 
 import android.app.Application
+import com.auyang.sleepsounds.data.AppDatabase
+import com.auyang.sleepsounds.data.SleepRepository
 
-class SleepSoundsApplication : Application()
+class SleepSoundsApplication : Application() {
+    private val database: AppDatabase by lazy { AppDatabase.create(this) }
+
+    val repository: SleepRepository by lazy {
+        SleepRepository(this, database.sleepDao())
+    }
+}
 
