@@ -17,16 +17,18 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 | 项目 | 结果 |
 | --- | --- |
 | 干净构建 | PASS，`BUILD SUCCESSFUL` |
-| JVM/Robolectric 测试 | PASS，35 tests，0 failures |
+| JVM/Robolectric 测试 | PASS，39 tests，0 failures |
 | Android Lint | PASS，0 errors |
-| APK | 64,225,905 bytes |
-| SHA-256 | `6A127A2194587A1B47E8AB1D36908029740A19E3484164C9345E31041BCC4F62` |
+| APK | 64,242,289 bytes |
+| SHA-256 | `D1AB7FE229D179CF0347F4E39F2D055F5BA28911BC6B8B80F20BBD10CB89D313` |
 
 测试覆盖：
 
 - 阈值分段映射与 101 个滑块值往返。
 - 290/300 ms 起音、1.5 秒合并边界、60 秒拆分、20 分钟跨边界。
+- 实际录音中断后按墙钟时间保留空缺，不把缺失音频与前后声音合并。
 - Room 会话、分块、事件、八小时时间戳、级联删除和失败事务回滚。
+- 分析错误与录音中断说明分离，重新分析成功后可清除旧错误。
 - 1 GB/500 MB 存储边界与 5% 电量边界。
 - 30 ms 音量帧、-96 dBFS 静音下限、包络磁盘往返和损坏拒绝。
 - 10 分钟与 20 分钟时间轴边界及跨分块事件覆盖。

@@ -31,6 +31,7 @@ data class SleepSessionEntity(
     val thresholdLevel: Int = 50,
     val totalDurationMs: Long = 0,
     val gapSummary: String = "",
+    val analysisError: String? = null,
 )
 
 @Entity(

@@ -133,7 +133,7 @@ fun HomeScreen(
                     }
                     OutlinedButton(
                         onClick = onToggleAudition,
-                        enabled = state.audioPermission,
+                        enabled = state.audioPermission && !state.recorder.isRecording,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)

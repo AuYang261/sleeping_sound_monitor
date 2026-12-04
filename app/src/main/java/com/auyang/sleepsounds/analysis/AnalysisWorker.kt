@@ -42,7 +42,10 @@ class AnalysisWorker(
             repository.updateSessionState(
                 sessionId = sessionId,
                 state = SessionState.FAILED,
-                gapSummary = "分析失败：${error.message.orEmpty()}",
+            )
+            repository.updateAnalysisError(
+                sessionId,
+                "分析失败：${error.message.orEmpty()}",
             )
             Result.failure(workDataOf(KEY_ERROR to error.message.orEmpty()))
         }
@@ -53,6 +56,7 @@ class AnalysisWorker(
         decoder: PcmLevelSource,
         sessionId: Long,
     ) {
+        repository.updateAnalysisError(sessionId, null)
         repository.updateSessionState(sessionId, SessionState.ANALYZING)
         val session = repository.getSession(sessionId)
             ?: error("录音会话不存在")
@@ -90,6 +94,7 @@ class AnalysisWorker(
             thresholdLevel = session.thresholdLevel,
             analysisVersion = (System.currentTimeMillis() / 1_000L).toInt(),
         )
+        repository.updateAnalysisError(sessionId, null)
         repository.updateSessionState(sessionId, SessionState.READY)
     }
 

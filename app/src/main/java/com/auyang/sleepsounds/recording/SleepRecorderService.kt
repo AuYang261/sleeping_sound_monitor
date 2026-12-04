@@ -150,6 +150,10 @@ class SleepRecorderService : Service() {
     private fun startChunk() {
         if (stopping.get()) return
         val activeSessionId = sessionId ?: return
+        chunkStartMs = SessionTimeline(sessionStartedAtEpochMs).nextChunkStartMs(
+            lastRecordedEndMs = chunkStartMs,
+            nowEpochMs = Instant.now().toEpochMilli(),
+        )
         val output = File(
             repository.fullAudioDirectory(activeSessionId),
             "%04d.m4a".format(chunkIndex),
@@ -247,7 +251,9 @@ class SleepRecorderService : Service() {
                 val stopReason = BatteryAndStorageGuard.mustStop(freeBytes, batteryPercent)
                 when {
                     stopReason != null -> {
-                        stopRecording(stopReason.message())
+                        serviceScope.launch {
+                            stopRecording(stopReason.message())
+                        }
                         return@launch
                     }
                     chunkElapsed >= CHUNK_DURATION_MS -> {
@@ -329,7 +335,11 @@ class SleepRecorderService : Service() {
     }
 
     private suspend fun recordGap(reason: String) {
-        gaps += "$reason（会话时间 ${formatElapsed(chunkStartMs)}）"
+        val gapTimeMs = SessionTimeline(sessionStartedAtEpochMs).nextChunkStartMs(
+            lastRecordedEndMs = chunkStartMs,
+            nowEpochMs = Instant.now().toEpochMilli(),
+        )
+        gaps += "$reason（会话时间 ${formatElapsed(gapTimeMs)}）"
     }
 
     private fun reportChunkFailure(message: String, retry: Boolean) {

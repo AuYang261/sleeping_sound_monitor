@@ -3,6 +3,7 @@ package com.auyang.sleepsounds.data
 import android.content.Context
 import com.auyang.sleepsounds.audio.SoundEvent
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 
 data class RestoredSession(
@@ -139,6 +140,10 @@ class SleepRepository(
         dao.updateThreshold(sessionId, thresholdLevel)
     }
 
+    suspend fun updateAnalysisError(sessionId: Long, message: String?) {
+        dao.updateAnalysisError(sessionId, message)
+    }
+
     suspend fun setEventLabel(eventId: Long, label: SoundLabel?) {
         dao.updateEventLabel(eventId, label)
     }
@@ -150,8 +155,11 @@ class SleepRepository(
     suspend fun getEvents(sessionId: Long): List<SoundEventEntity> = dao.getEvents(sessionId)
 
     suspend fun deleteSession(sessionId: Long) {
+        val directory = sessionDirectory(sessionId)
+        if (directory.exists() && !directory.deleteRecursively()) {
+            throw IOException("无法删除录音文件，请稍后重试")
+        }
         dao.deleteSession(sessionId)
-        sessionDirectory(sessionId).deleteRecursively()
     }
 
     fun sessionDirectory(sessionId: Long): File =

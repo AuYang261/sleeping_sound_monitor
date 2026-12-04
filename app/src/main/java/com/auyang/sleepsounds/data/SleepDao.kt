@@ -45,6 +45,9 @@ interface SleepDao {
     @Query("UPDATE sleep_sessions SET thresholdLevel = :thresholdLevel WHERE id = :sessionId")
     suspend fun updateThreshold(sessionId: Long, thresholdLevel: Int)
 
+    @Query("UPDATE sleep_sessions SET analysisError = :message WHERE id = :sessionId")
+    suspend fun updateAnalysisError(sessionId: Long, message: String?)
+
     @Insert
     suspend fun insertChunk(chunk: AudioChunkEntity): Long
 

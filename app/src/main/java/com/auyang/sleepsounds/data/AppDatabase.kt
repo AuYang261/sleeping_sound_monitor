@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -12,7 +14,7 @@ import androidx.room.TypeConverters
         AudioChunkEntity::class,
         SoundEventEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(SleepTypeConverters::class)
@@ -24,6 +26,14 @@ abstract class AppDatabase : RoomDatabase() {
             context,
             AppDatabase::class.java,
             "sleep_sounds.db",
-        ).build()
+        ).addMigrations(MIGRATION_1_2).build()
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE sleep_sessions ADD COLUMN analysisError TEXT",
+                )
+            }
+        }
     }
 }

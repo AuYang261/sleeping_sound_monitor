@@ -127,6 +127,27 @@ class EventDetectorTest {
         assertTrue(events.isEmpty())
     }
 
+    @Test
+    fun `missing audio interval splits otherwise continuous loud frames`() {
+        val firstChunk = buildFrames(
+            startMs = 1_000,
+            loudFrames = 30,
+        )
+        val resumedChunk = buildFrames(
+            startMs = 121_000,
+            loudFrames = 30,
+            quietFramesAfter = 200,
+        )
+
+        val events = detector().detect(firstChunk + resumedChunk, thresholdDbfs = -45f)
+
+        assertEquals(2, events.size)
+        assertEquals(1_000, events[0].startMs)
+        assertEquals(2_800, events[0].endMs)
+        assertEquals(119_000, events[1].startMs)
+        assertEquals(122_800, events[1].endMs)
+    }
+
     private fun detector() = EventDetector(
         DetectionConfig(
             frameMs = 10,

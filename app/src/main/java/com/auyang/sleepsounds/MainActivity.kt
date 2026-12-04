@@ -8,6 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.auyang.sleepsounds.ui.SleepSoundsApp
 import com.auyang.sleepsounds.ui.SleepSoundsViewModel
@@ -34,6 +36,9 @@ class MainActivity : ComponentActivity() {
                 sleepViewModel.updatePermissions(context)
             }
             LaunchedEffect(context) {
+                sleepViewModel.updatePermissions(context)
+            }
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 sleepViewModel.updatePermissions(context)
             }
             SleepSoundsTheme {

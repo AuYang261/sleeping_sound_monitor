@@ -74,6 +74,7 @@ class EventDetector(
         var endMs = 0L
         var samplesAboveThreshold = 0
         var peakDbfs = Float.NEGATIVE_INFINITY
+        var previousFrameTimeMs: Long? = null
 
         fun finishCurrentEvent() {
             val currentStart = startMs
@@ -90,6 +91,10 @@ class EventDetector(
         }
 
         frames.forEach { frame ->
+            val previousTime = previousFrameTimeMs
+            if (previousTime != null && frame.timeMs - previousTime > config.frameMs) {
+                finishCurrentEvent()
+            }
             val isAboveThreshold = frame.rmsDbfs > thresholdDbfs
             if (isAboveThreshold) {
                 if (startMs == null) startMs = frame.timeMs
@@ -99,6 +104,7 @@ class EventDetector(
             } else {
                 finishCurrentEvent()
             }
+            previousFrameTimeMs = frame.timeMs
         }
         finishCurrentEvent()
         return events

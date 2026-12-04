@@ -119,9 +119,30 @@ class SleepDaoTest {
         assertNotNull(dao.getSession(firstSession))
     }
 
-    private fun session(startedAtEpochMs: Long = 1_000) = SleepSessionEntity(
+    @Test
+    fun `analysis error can be set and cleared without changing recording gaps`() = runTest {
+        val sessionId = dao.insertSession(
+            session(gapSummary = "麦克风中断"),
+        )
+
+        dao.updateAnalysisError(sessionId, "解码失败")
+
+        assertEquals("解码失败", dao.getSession(sessionId)?.analysisError)
+        assertEquals("麦克风中断", dao.getSession(sessionId)?.gapSummary)
+
+        dao.updateAnalysisError(sessionId, null)
+
+        assertNull(dao.getSession(sessionId)?.analysisError)
+        assertEquals("麦克风中断", dao.getSession(sessionId)?.gapSummary)
+    }
+
+    private fun session(
+        startedAtEpochMs: Long = 1_000,
+        gapSummary: String = "",
+    ) = SleepSessionEntity(
         startedAtEpochMs = startedAtEpochMs,
         state = SessionState.RECORDING,
+        gapSummary = gapSummary,
     )
 
     private fun chunk(sessionId: Long, chunkIndex: Int = 0) = AudioChunkEntity(

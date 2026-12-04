@@ -148,6 +148,13 @@ fun SessionScreen(
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
+                    session.analysisError?.let { error ->
+                        Text(
+                            error,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     when (session.state) {
                         SessionState.ANALYZING,
                         SessionState.RECORDED -> {

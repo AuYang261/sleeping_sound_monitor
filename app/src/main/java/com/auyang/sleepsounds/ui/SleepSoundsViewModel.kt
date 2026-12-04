@@ -243,20 +243,24 @@ class SleepSoundsViewModel(
     fun deleteSelectedSession(onDeleted: () -> Unit) {
         val sessionId = mutableState.value.selectedSession?.id ?: return
         viewModelScope.launch {
-            playback.pause()
-            repository.deleteSession(sessionId)
-            selectedSessionId = null
-            detailJob?.cancel()
-            mutableState.update {
-                it.copy(
-                    selectedSession = null,
-                    chunks = emptyList(),
-                    events = emptyList(),
-                    thresholdLevel = 50,
-                    previewEventCount = null,
-                )
+            try {
+                playback.pause()
+                repository.deleteSession(sessionId)
+                selectedSessionId = null
+                detailJob?.cancel()
+                mutableState.update {
+                    it.copy(
+                        selectedSession = null,
+                        chunks = emptyList(),
+                        events = emptyList(),
+                        thresholdLevel = 50,
+                        previewEventCount = null,
+                    )
+                }
+                onDeleted()
+            } catch (error: Exception) {
+                showMessage(error.message ?: "删除会话失败")
             }
-            onDeleted()
         }
     }
 
