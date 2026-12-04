@@ -1,0 +1,12 @@
+.gradle/
+.idea/
+.tools/
+.android-sdk/
+.superpowers/
+**/build/
+local.properties
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
