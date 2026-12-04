@@ -53,12 +53,12 @@ class EventDetectorTest {
     }
 
     @Test
-    fun `1600 millisecond gap keeps adjacent sound groups separate`() {
+    fun `5100 millisecond gap keeps adjacent sound groups separate`() {
         val frames = buildFrames(
             startMs = 5_000,
             quietFramesBefore = 200,
             loudFrames = 30,
-            gapMs = 1_600,
+            gapMs = 5_100,
             secondLoudFrames = 30,
             quietFramesAfter = 200,
         )
@@ -68,12 +68,46 @@ class EventDetectorTest {
         assertEquals(2, events.size)
         assertEquals(5_000, events[0].startMs)
         assertEquals(8_800, events[0].endMs)
-        assertEquals(6_900, events[1].startMs)
-        assertEquals(10_700, events[1].endMs)
+        assertEquals(10_400, events[1].startMs)
+        assertEquals(14_200, events[1].endMs)
     }
 
     @Test
-    fun `130 second loud region is split into sixty second events`() {
+    fun `4900 millisecond gap merges adjacent sound groups`() {
+        val frames = buildFrames(
+            startMs = 0,
+            loudFrames = 30,
+            gapMs = 4_900,
+            secondLoudFrames = 30,
+            quietFramesAfter = 500,
+        )
+
+        val events = detector().detect(frames, thresholdDbfs = -45f)
+
+        assertEquals(1, events.size)
+        assertEquals(0, events.single().startMs)
+        assertEquals(7_000, events.single().endMs)
+    }
+
+    @Test
+    fun `exactly five second gap merges adjacent sound groups`() {
+        val frames = buildFrames(
+            startMs = 0,
+            loudFrames = 30,
+            gapMs = 5_000,
+            secondLoudFrames = 30,
+            quietFramesAfter = 500,
+        )
+
+        val events = detector().detect(frames, thresholdDbfs = -45f)
+
+        assertEquals(1, events.size)
+        assertEquals(0, events.single().startMs)
+        assertEquals(7_100, events.single().endMs)
+    }
+
+    @Test
+    fun `130 second loud region remains one event`() {
         val frames = buildFrames(
             startMs = 0,
             loudFrames = 13_000,
@@ -82,17 +116,17 @@ class EventDetectorTest {
             DetectionConfig(
                 frameMs = 10,
                 onsetFrames = 30,
-                mergeGapMs = 1_500,
+                mergeGapMs = 5_000,
                 leadMs = 0,
                 tailMs = 0,
-                maxEventMs = 60_000,
             ),
         )
 
         val events = detector.detect(frames, thresholdDbfs = -45f)
 
-        assertEquals(listOf(0L, 60_000L, 120_000L), events.map { it.startMs })
-        assertEquals(listOf(60_000L, 120_000L, 130_000L), events.map { it.endMs })
+        assertEquals(1, events.size)
+        assertEquals(0, events.single().startMs)
+        assertEquals(130_000, events.single().endMs)
     }
 
     @Test
@@ -148,14 +182,28 @@ class EventDetectorTest {
         assertEquals(122_800, events[1].endMs)
     }
 
+    @Test
+    fun `eight hour offset remains exact`() {
+        val startMs = 8 * 60 * 60 * 1_000L + 123
+        val frames = buildFrames(
+            startMs = startMs,
+            loudFrames = 30,
+            quietFramesAfter = 200,
+        )
+
+        val event = detector().detect(frames, thresholdDbfs = -45f).single()
+
+        assertEquals(startMs, event.startMs)
+        assertEquals(startMs + 1_800, event.endMs)
+    }
+
     private fun detector() = EventDetector(
         DetectionConfig(
             frameMs = 10,
             onsetFrames = 30,
-            mergeGapMs = 1_500,
+            mergeGapMs = 5_000,
             leadMs = 2_000,
             tailMs = 1_500,
-            maxEventMs = 60_000,
         ),
     )
 

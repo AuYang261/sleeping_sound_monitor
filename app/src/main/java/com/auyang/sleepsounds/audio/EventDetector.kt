@@ -41,10 +41,9 @@ data class SoundEvent(
 data class DetectionConfig(
     val frameMs: Long = 30,
     val onsetFrames: Int = 10,
-    val mergeGapMs: Long = 1_500,
+    val mergeGapMs: Long = 5_000,
     val leadMs: Long = 2_000,
     val tailMs: Long = 1_500,
-    val maxEventMs: Long = 60_000,
 )
 
 class EventDetector(
@@ -58,10 +57,10 @@ class EventDetector(
         val sessionStartMs = frames.first().timeMs
         val sessionEndMs = frames.last().timeMs + config.frameMs
 
-        return mergedEvents.flatMap { event ->
+        return mergedEvents.map { event ->
             val paddedStart = (event.startMs - config.leadMs).coerceAtLeast(sessionStartMs)
             val paddedEnd = (event.endMs + config.tailMs).coerceAtMost(sessionEndMs)
-            split(paddedStart, paddedEnd, event.peakDbfs)
+            SoundEvent(paddedStart, paddedEnd, event.peakDbfs)
         }
     }
 
@@ -128,16 +127,4 @@ class EventDetector(
         return merged
     }
 
-    private fun split(startMs: Long, endMs: Long, peakDbfs: Float): List<SoundEvent> {
-        if (endMs <= startMs) return emptyList()
-
-        val result = mutableListOf<SoundEvent>()
-        var eventStart = startMs
-        while (eventStart < endMs) {
-            val eventEnd = minOf(eventStart + config.maxEventMs, endMs)
-            result += SoundEvent(eventStart, eventEnd, peakDbfs)
-            eventStart = eventEnd
-        }
-        return result
-    }
 }
