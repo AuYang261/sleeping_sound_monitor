@@ -45,6 +45,16 @@ interface SleepDao {
     @Query("UPDATE sleep_sessions SET thresholdLevel = :thresholdLevel WHERE id = :sessionId")
     suspend fun updateThreshold(sessionId: Long, thresholdLevel: Int)
 
+    @Query(
+        "UPDATE sleep_sessions SET thresholdLevel = :thresholdLevel, " +
+            "continuousSoundGapMs = :continuousSoundGapMs WHERE id = :sessionId",
+    )
+    suspend fun updateDetectionSettings(
+        sessionId: Long,
+        thresholdLevel: Int,
+        continuousSoundGapMs: Long,
+    )
+
     @Query("UPDATE sleep_sessions SET analysisError = :message WHERE id = :sessionId")
     suspend fun updateAnalysisError(sessionId: Long, message: String?)
 

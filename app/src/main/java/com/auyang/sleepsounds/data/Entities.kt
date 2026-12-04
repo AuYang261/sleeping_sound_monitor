@@ -29,6 +29,7 @@ data class SleepSessionEntity(
     val stoppedAtEpochMs: Long? = null,
     val state: SessionState,
     val thresholdLevel: Int = 50,
+    val continuousSoundGapMs: Long = 5_000,
     val totalDurationMs: Long = 0,
     val gapSummary: String = "",
     val analysisError: String? = null,

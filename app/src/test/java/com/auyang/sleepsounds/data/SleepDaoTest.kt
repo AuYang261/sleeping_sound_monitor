@@ -136,6 +136,28 @@ class SleepDaoTest {
         assertEquals("麦克风中断", dao.getSession(sessionId)?.gapSummary)
     }
 
+    @Test
+    fun `new session defaults to five second continuous sound gap`() = runTest {
+        val sessionId = dao.insertSession(session())
+
+        assertEquals(5_000L, dao.getSession(sessionId)?.continuousSoundGapMs)
+    }
+
+    @Test
+    fun `detection settings update together and survive fresh read`() = runTest {
+        val sessionId = dao.insertSession(session())
+
+        dao.updateDetectionSettings(
+            sessionId = sessionId,
+            thresholdLevel = 73,
+            continuousSoundGapMs = 12_300,
+        )
+
+        val restored = dao.getSession(sessionId)
+        assertEquals(73, restored?.thresholdLevel)
+        assertEquals(12_300L, restored?.continuousSoundGapMs)
+    }
+
     private fun session(
         startedAtEpochMs: Long = 1_000,
         gapSummary: String = "",

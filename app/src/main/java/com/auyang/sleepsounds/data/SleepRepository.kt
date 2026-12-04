@@ -140,6 +140,18 @@ class SleepRepository(
         dao.updateThreshold(sessionId, thresholdLevel)
     }
 
+    suspend fun updateDetectionSettings(
+        sessionId: Long,
+        thresholdLevel: Int,
+        continuousSoundGapMs: Long,
+    ) {
+        dao.updateDetectionSettings(
+            sessionId = sessionId,
+            thresholdLevel = thresholdLevel,
+            continuousSoundGapMs = continuousSoundGapMs,
+        )
+    }
+
     suspend fun updateAnalysisError(sessionId: Long, message: String?) {
         dao.updateAnalysisError(sessionId, message)
     }
