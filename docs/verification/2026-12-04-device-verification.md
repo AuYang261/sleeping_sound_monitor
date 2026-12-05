@@ -17,10 +17,10 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 | 项目 | 结果 |
 | --- | --- |
 | 干净构建 | PASS，`BUILD SUCCESSFUL` |
-| JVM/Robolectric 测试 | PASS，54 tests，0 failures |
+| JVM/Robolectric 测试 | PASS，69 tests，0 failures |
 | Android Lint | PASS，0 errors |
-| APK | 64,482,393 bytes |
-| SHA-256 | `7AB78F435EE60C206EC1FCDB4C4C6C1C4D0F9C3E7A837B79F79FED542785FC33` |
+| APK | 64,549,592 bytes |
+| SHA-256 | `346CC5B66EA467F8AB2AE5757119EE150A0D01538C47211E5FAB871D9EFE94A7` |
 
 测试覆盖：
 
@@ -35,6 +35,8 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 - 界面时长和存储格式化边界。
 - 会话收到事件更新时保留用户当前检测参数，切换会话时才加载新会话的持久化参数。
 - 单一分析按钮在“应用并重新分析”“重试分析”“正在分析…”和“重新分析”之间正确切换。
+- 波形时间数组、8 小时二分查找、30 秒最小缩放窗口、焦点缩放和边界平移。
+- 多分块包络加载、波形 dBFS 坐标换算和跨分块有声事件过滤播放顺序。
 
 ## Mate 70 实机验证
 
@@ -44,7 +46,7 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 - 序列号：`3AP0224B14123995`
 - 系统报告：Android 12 / API 31
 - APK 安装和覆盖升级：PASS
-- 最终安装包与本地构建 APK 的 SHA-256 完全一致：`7AB78F435EE60C206EC1FCDB4C4C6C1C4D0F9C3E7A837B79F79FED542785FC33`
+- v0.1.0 最终安装包与当次本地构建 APK 的 SHA-256 完全一致：`7AB78F435EE60C206EC1FCDB4C4C6C1C4D0F9C3E7A837B79F79FED542785FC33`
 - 应用冷启动和页面导航：PASS
 - 应用自身 AndroidRuntime 崩溃：未发现
 
@@ -55,7 +57,7 @@ adb devices -l
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-### 短录音
+### Mate 70 初版（v0.1.0）实机记录
 
 - [x] 允许麦克风权限。
 - [x] 系统通知显示“夜声记录 / 正在录制第 1 段”。
@@ -66,7 +68,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - [x] 测试内容包含电脑播放的可听语音和静音间隔。
 - [ ] 1.4 秒固定停顿尚未按毫秒级时间表精确布置。
 - [x] 停止后会话显示“可回听”。
-- [ ] 完整录音播放按钮尚未逐秒核对 10 分钟边界。
+- [x] 初始化版本中的完整原声入口已在波形版移除，后续不再提供该入口。
 - [x] 调整阈值，事件数量随阈值从 2 个变为 0 个。
 - [x] 滑块 `13` 应用后，事件标签更新不会重置滑块；重启应用后持久值正确恢复。
 - [x] 原始 M4A 在重新分析前后 SHA-256 均为 `01ecc2c771acd46e3e9262ce87f89d3ea07e12d3ed1a90e27d7709838bfd8905`。
@@ -95,7 +97,18 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - [ ] 预期文件大小约 176 MB。
 - [ ] 确认系统没有因电池管理终止服务；如发生，保存通知状态和 `logcat` 原因。
 
-当前结论：**核心端到端功能已在 Mate 70 实机通过；中断恢复和八小时夜间验证仍需完成。**
+### 波形编辑器（本地验证）
+
+手机已由用户断开，因此本版未重新执行触摸手势和横屏实机验证。
+
+- [x] 非空构建、AndroidTest APK 编译、69 个 JVM 测试和 Lint 通过。
+- [x] 波形绘制使用按屏幕列降采样的可见范围，不遍历整夜所有包络点。
+- [x] 自动测试覆盖缩放、平移、8 小时索引、阈值线坐标和过滤播放队列。
+- [ ] 下一次连接 Mate 70 后验证双指缩放、横向平移和阈值线拖动。
+- [ ] 下一次连接 Mate 70 后验证横屏按钮、返回竖屏和横屏控制布局。
+- [ ] 下一次连接 Mate 70 后验证跨事件自动播放与跳过静音。
+
+当前结论：**v0.1.0 核心端到端功能已在 Mate 70 实机通过；v0.2 波形编辑器已通过本地构建和自动测试，实机触摸与横屏仍需复验。**
 
 实机录制的 78 秒会话产生：
 
