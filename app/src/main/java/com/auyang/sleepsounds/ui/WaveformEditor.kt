@@ -26,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.waveform.WaveformData
+import com.auyang.sleepsounds.waveform.WaveformPeakSampler
 import com.auyang.sleepsounds.waveform.WaveformViewport
 import kotlin.math.roundToLong
 
@@ -92,6 +95,10 @@ fun WaveformEditor(
     val eventColor = Color(0x33405A88)
     val gridColor = Color(0x1F45546B)
     val textColor = Color(0xFF637083)
+    var dragOriginMs by remember { mutableStateOf<Long?>(null) }
+    var dragPlayheadMs by remember { mutableStateOf<Long?>(null) }
+    var dragDeltaPx by remember { mutableStateOf(0f) }
+    val displayedPlayheadMs = dragPlayheadMs ?: playheadMs
 
     LaunchedEffect(playheadMs, isPlaying) {
         val currentPlayhead = playheadMs
@@ -110,10 +117,14 @@ fun WaveformEditor(
         val widthPx = with(density) { maxWidth.toPx() }
         val thresholdY = WaveformScale.dbfsToY(latestThreshold, heightPx)
         val playheadDragState = rememberDraggableState { delta ->
-            val current = latestPlayhead ?: return@rememberDraggableState
-            val currentX = timeToX(current, latestViewport, widthPx)
-            val newX = (currentX + delta).coerceIn(0f, widthPx)
-            onPlayheadSeek(latestViewport.timeAt(newX / widthPx))
+            val origin = dragOriginMs ?: return@rememberDraggableState
+            dragDeltaPx += delta
+            dragPlayheadMs = PlayheadDragMath.timeAt(
+                startMs = origin,
+                deltaPx = dragDeltaPx,
+                viewport = latestViewport,
+                widthPx = widthPx,
+            )
         }
 
         Canvas(
@@ -165,7 +176,7 @@ fun WaveformEditor(
                 drawWaveform(it, viewport, waveformColor)
             }
 
-            playheadMs?.let { playhead ->
+            displayedPlayheadMs?.let { playhead ->
                 if (playhead in viewport.startMs..viewport.endMs) {
                     val x = timeToX(playhead, viewport, size.width)
                     drawLine(
@@ -217,7 +228,7 @@ fun WaveformEditor(
                 },
         )
 
-        latestPlayhead
+        displayedPlayheadMs
             ?.takeIf { it in viewport.startMs..viewport.endMs }
             ?.let { playhead ->
                 val playheadX = timeToX(playhead, viewport, widthPx)
@@ -229,6 +240,20 @@ fun WaveformEditor(
                         .draggable(
                             state = playheadDragState,
                             orientation = Orientation.Horizontal,
+                            onDragStarted = {
+                                latestPlayhead?.let { current ->
+                                    dragOriginMs = current
+                                    dragDeltaPx = 0f
+                                    dragPlayheadMs = current
+                                }
+                            },
+                            onDragStopped = {
+                                val finalPlayhead = dragPlayheadMs
+                                dragOriginMs = null
+                                dragDeltaPx = 0f
+                                dragPlayheadMs = null
+                                finalPlayhead?.let(onPlayheadSeek)
+                            },
                         ),
                 )
             }
@@ -243,23 +268,17 @@ private fun DrawScope.drawWaveform(
     val visible = waveform.visibleIndexRange(viewport.startMs, viewport.endMs)
     if (visible.isEmpty()) return
     val columns = size.width.toInt().coerceAtLeast(1)
-    val peaks = FloatArray(columns) { WaveformScale.MIN_DBFS }
-    for (index in visible) {
-        val x = timeToX(waveform.timesMs[index], viewport, size.width)
-        if (x !in 0f..size.width) continue
-        val column = x.toInt().coerceIn(0, columns - 1)
-        peaks[column] = maxOf(peaks[column], waveform.levelsDbfs[index])
-    }
+    val peaks = WaveformPeakSampler.sample(waveform, viewport, columns).levelsDbfs
+    val path = Path()
     peaks.forEachIndexed { column, dbfs ->
-        if (dbfs <= WaveformScale.MIN_DBFS) return@forEachIndexed
-        val bar = WaveformScale.amplitudeBar(dbfs, size.height)
-        drawLine(
-            color = color,
-            start = Offset(column.toFloat(), bar.bottom),
-            end = Offset(column.toFloat(), bar.top),
-            strokeWidth = 1f,
-        )
+        val y = WaveformScale.amplitudeBar(dbfs, size.height).top
+        if (column == 0) {
+            path.moveTo(column.toFloat(), y)
+        } else {
+            path.lineTo(column.toFloat(), y)
+        }
     }
+    drawPath(path = path, color = color, style = Stroke(width = 1.5f))
 }
 
 private fun timeToX(
