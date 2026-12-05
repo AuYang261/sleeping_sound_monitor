@@ -22,6 +22,7 @@ import com.auyang.sleepsounds.audio.LevelFrame
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
 import com.auyang.sleepsounds.data.AudioChunkEntity
+import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SleepSessionEntity
 import com.auyang.sleepsounds.data.SoundEventEntity
 import com.auyang.sleepsounds.data.SoundLabel
@@ -29,6 +30,8 @@ import com.auyang.sleepsounds.playback.ClipExporter
 import com.auyang.sleepsounds.playback.SessionPlayback
 import com.auyang.sleepsounds.recording.RecorderUiState
 import com.auyang.sleepsounds.recording.StartResult
+import com.auyang.sleepsounds.waveform.WaveformData
+import com.auyang.sleepsounds.waveform.WaveformLoader
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,6 +55,9 @@ data class SleepUiState(
     val thresholdLevel: Int = 50,
     val continuousSoundGapMs: Long = 5_000,
     val settingsDirty: Boolean = false,
+    val waveform: WaveformData? = null,
+    val waveformLoading: Boolean = false,
+    val previewEvents: List<SoundEvent> = emptyList(),
     val previewEventCount: Int? = null,
     val previewLoading: Boolean = false,
     val auditionActive: Boolean = false,
@@ -72,6 +78,8 @@ class SleepSoundsViewModel(
 
     private var selectedSessionId: Long? = null
     private var detailJob: Job? = null
+    private var waveformLoadJob: Job? = null
+    private var waveformSessionId: Long? = null
     private var previewJob: Job? = null
     private var auditionJob: Job? = null
     private var auditionRecorder: MediaRecorder? = null
@@ -139,8 +147,12 @@ class SleepSoundsViewModel(
             ) { session, chunks, events ->
                 Triple(session, chunks, events)
             }.collect { (session, chunks, events) ->
+                val sessionChanged = mutableState.value.selectedSession?.id != sessionId
+                if (sessionChanged) {
+                    waveformLoadJob?.cancel()
+                    waveformSessionId = null
+                }
                 mutableState.update {
-                    val sessionChanged = it.selectedSession?.id != sessionId
                     val chunksChanged = it.chunks != chunks
                     val threshold = SessionSelectionPolicy.thresholdLevel(
                         currentSessionId = it.selectedSession?.id,
@@ -158,6 +170,9 @@ class SleepSoundsViewModel(
                         selectedSession = session,
                         chunks = chunks,
                         events = events,
+                        waveform = if (sessionChanged) null else it.waveform,
+                        waveformLoading = if (sessionChanged) false else it.waveformLoading,
+                        previewEvents = if (sessionChanged) emptyList() else it.previewEvents,
                         thresholdLevel = threshold,
                         continuousSoundGapMs = continuousGap,
                         settingsDirty = isSettingsDirty(threshold, continuousGap, session),
@@ -173,6 +188,14 @@ class SleepSoundsViewModel(
                         thresholdLevel = mutableState.value.thresholdLevel,
                         continuousSoundGapMs = mutableState.value.continuousSoundGapMs,
                     )
+                }
+                if (
+                    session?.state == SessionState.READY &&
+                    chunks.isNotEmpty() &&
+                    waveformSessionId != sessionId &&
+                    waveformLoadJob?.isActive != true
+                ) {
+                    loadWaveform(sessionId, chunks)
                 }
             }
         }
@@ -299,6 +322,9 @@ class SleepSoundsViewModel(
                         thresholdLevel = 50,
                         continuousSoundGapMs = 5_000,
                         settingsDirty = false,
+                        waveform = null,
+                        waveformLoading = false,
+                        previewEvents = emptyList(),
                         previewEventCount = null,
                     )
                 }
@@ -345,25 +371,70 @@ class SleepSoundsViewModel(
             delay(200)
             val count = withContext(Dispatchers.Default) {
                 runCatching {
-                    val frames = ArrayList<LevelFrame>()
-                    chunks.forEach { chunk ->
-                        frames.addAll(
-                            AmplitudeEnvelopeStore.read(
-                                repository.sessionDirectory(session.id),
-                                chunk.chunkIndex,
-                            ),
-                        )
-                    }
-                    EventDetector(
+                    val frames = mutableState.value.waveform
+                        ?.takeIf { waveformSessionId == session.id }
+                        ?.let { waveform ->
+                            List(waveform.timesMs.size) { index ->
+                                LevelFrame(
+                                    timeMs = waveform.timesMs[index],
+                                    rmsDbfs = waveform.levelsDbfs[index],
+                                )
+                            }
+                        }
+                        ?: buildList {
+                            chunks.forEach { chunk ->
+                                addAll(
+                                    AmplitudeEnvelopeStore.read(
+                                        repository.sessionDirectory(session.id),
+                                        chunk.chunkIndex,
+                                    ),
+                                )
+                            }
+                        }
+                    val events = EventDetector(
                         DetectionConfig(mergeGapMs = continuousSoundGapMs),
                     )
                         .detect(frames, ThresholdScale.toDbfs(thresholdLevel))
-                        .size
+                    events
                 }.getOrNull()
             }
             mutableState.update {
-                it.copy(previewEventCount = count, previewLoading = false)
+                it.copy(
+                    previewEvents = count.orEmpty(),
+                    previewEventCount = count?.size,
+                    previewLoading = false,
+                )
             }
+        }
+    }
+
+    private fun loadWaveform(sessionId: Long, chunks: List<AudioChunkEntity>) {
+        waveformLoadJob?.cancel()
+        waveformLoadJob = viewModelScope.launch {
+            mutableState.update {
+                if (it.selectedSession?.id == sessionId) {
+                    it.copy(waveformLoading = true)
+                } else {
+                    it
+                }
+            }
+            val waveform = WaveformLoader().load(
+                sessionDir = repository.sessionDirectory(sessionId),
+                chunks = chunks,
+            )
+            if (selectedSessionId != sessionId) return@launch
+            waveformSessionId = sessionId
+            mutableState.update {
+                it.copy(
+                    waveform = waveform,
+                    waveformLoading = false,
+                    previewEventCount = null,
+                )
+            }
+            previewDetection(
+                thresholdLevel = mutableState.value.thresholdLevel,
+                continuousSoundGapMs = mutableState.value.continuousSoundGapMs,
+            )
         }
     }
 
