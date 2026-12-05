@@ -183,6 +183,31 @@ class EventDetectorTest {
     }
 
     @Test
+    fun `padded events do not overlap when zero gap keeps them separate`() {
+        val frames = buildFrames(
+            startMs = 0,
+            loudFrames = 30,
+            gapMs = 500,
+            secondLoudFrames = 30,
+            quietFramesAfter = 200,
+        )
+        val detector = EventDetector(
+            DetectionConfig(
+                frameMs = 10,
+                onsetFrames = 30,
+                mergeGapMs = 0,
+                leadMs = 2_000,
+                tailMs = 1_500,
+            ),
+        )
+
+        val events = detector.detect(frames, thresholdDbfs = -45f)
+
+        assertEquals(2, events.size)
+        assertTrue(events[0].endMs <= events[1].startMs)
+    }
+
+    @Test
     fun `eight hour offset remains exact`() {
         val startMs = 8 * 60 * 60 * 1_000L + 123
         val frames = buildFrames(

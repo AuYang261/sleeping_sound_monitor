@@ -86,9 +86,17 @@ class EventDetector(
         val sessionStartMs = timeAt(0)
         val sessionEndMs = timeAt(frameCount - 1) + config.frameMs
 
-        return mergedEvents.map { event ->
-            val paddedStart = (event.startMs - config.leadMs).coerceAtLeast(sessionStartMs)
-            val paddedEnd = (event.endMs + config.tailMs).coerceAtMost(sessionEndMs)
+        return mergedEvents.mapIndexed { index, event ->
+            val previousEndMs = mergedEvents.getOrNull(index - 1)?.endMs
+            val nextStartMs = mergedEvents.getOrNull(index + 1)?.startMs
+            val leadMs = previousEndMs?.let { previousEnd ->
+                config.leadMs.coerceAtMost((event.startMs - previousEnd) / 2)
+            } ?: config.leadMs
+            val tailMs = nextStartMs?.let { nextStart ->
+                config.tailMs.coerceAtMost((nextStart - event.endMs) / 2)
+            } ?: config.tailMs
+            val paddedStart = (event.startMs - leadMs).coerceAtLeast(sessionStartMs)
+            val paddedEnd = (event.endMs + tailMs).coerceAtMost(sessionEndMs)
             SoundEvent(paddedStart, paddedEnd, event.peakDbfs)
         }
     }

@@ -15,37 +15,11 @@ class WaveformData(
         }
     }
 
-    private val overview = buildOverview()
-
     fun visibleIndexRange(startMs: Long, endMs: Long): IntRange {
         if (timesMs.isEmpty() || endMs < startMs) return IntRange.EMPTY
         val first = lowerBound(startMs)
         val lastExclusive = upperBound(endMs)
         return if (first >= lastExclusive) IntRange.EMPTY else first..(lastExclusive - 1)
-    }
-
-    internal fun overviewSamples(): WaveformOverviewSamples = overview
-
-    private fun buildOverview(): WaveformOverviewSamples {
-        if (timesMs.isEmpty()) {
-            return WaveformOverviewSamples(LongArray(0), FloatArray(0))
-        }
-        val bucketSize = (timesMs.size + WaveformPeakSampler.MAX_SOURCE_POINTS - 1) /
-            WaveformPeakSampler.MAX_SOURCE_POINTS
-        val bucketCount = (timesMs.size + bucketSize - 1) / bucketSize
-        val overviewTimes = LongArray(bucketCount)
-        val overviewLevels = FloatArray(bucketCount)
-        repeat(bucketCount) { bucket ->
-            val start = bucket * bucketSize
-            val endExclusive = minOf(start + bucketSize, timesMs.size)
-            var peak = Float.NEGATIVE_INFINITY
-            for (index in start until endExclusive) {
-                peak = maxOf(peak, levelsDbfs[index])
-            }
-            overviewTimes[bucket] = timesMs[(start + endExclusive - 1) / 2]
-            overviewLevels[bucket] = peak
-        }
-        return WaveformOverviewSamples(overviewTimes, overviewLevels)
     }
 
     private fun lowerBound(value: Long): Int {
@@ -68,8 +42,3 @@ class WaveformData(
         return low
     }
 }
-
-internal data class WaveformOverviewSamples(
-    val timesMs: LongArray,
-    val levelsDbfs: FloatArray,
-)

@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.waveform.WaveformData
-import com.auyang.sleepsounds.waveform.WaveformPeakSampler
 import com.auyang.sleepsounds.waveform.WaveformViewport
 import kotlin.math.roundToLong
 
@@ -81,7 +80,7 @@ fun WaveformEditor(
     fillAvailableHeight: Boolean = false,
 ) {
     val totalDuration = durationMs.coerceAtLeast(1)
-    var viewport by remember(waveform, totalDuration) {
+    var viewport by remember(totalDuration) {
         mutableStateOf(WaveformViewport.full(totalDuration))
     }
     val latestViewport by rememberUpdatedState(viewport)
@@ -91,8 +90,8 @@ fun WaveformEditor(
     val labelTextSize = with(density) { 10.sp.toPx() }
     val thresholdColor = Color(0xFFE5A72F)
     val playheadColor = Color(0xFFD84A4A)
-    val waveformColor = Color(0xFF486487)
-    val eventColor = Color(0x33405A88)
+    val eventColor = Color(0x4D405A88)
+    val eventOutlineColor = Color(0xFF405A88)
     val gridColor = Color(0x1F45546B)
     val textColor = Color(0xFF637083)
     var dragOriginMs by remember { mutableStateOf<Long?>(null) }
@@ -130,7 +129,7 @@ fun WaveformEditor(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(waveform, totalDuration) {
+                .pointerInput(totalDuration) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
                         val current = latestViewport
                         var next = current
@@ -156,24 +155,44 @@ fun WaveformEditor(
                 val y = WaveformScale.dbfsToY(dbfs, size.height)
                 drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
             }
-            events.forEach { event ->
-                val startX = timeToX(event.startMs, viewport, size.width)
-                val endX = timeToX(event.endMs, viewport, size.width)
-                if (endX >= 0f && startX <= size.width) {
-                    drawRect(
-                        color = eventColor,
-                        topLeft = Offset(startX.coerceAtLeast(0f), 0f),
-                        size = androidx.compose.ui.geometry.Size(
-                            width = (endX.coerceAtMost(size.width) - startX.coerceAtLeast(0f))
-                                .coerceAtLeast(1f),
-                            height = size.height,
-                        ),
+            EventTimelineLayout.visibleBars(events, viewport).forEach { event ->
+                val left = event.startFraction * size.width
+                val right = event.endFraction * size.width
+                val pixelColumns = (right - left).toInt().coerceAtLeast(2)
+                val sourceColumns = waveform
+                    ?.visibleIndexRange(event.startMs, event.endMs)
+                    ?.let { range ->
+                        if (range.isEmpty()) 0 else range.last - range.first + 1
+                    }
+                    ?: pixelColumns
+                val columns = minOf(pixelColumns, sourceColumns).coerceAtLeast(2)
+                val profile = waveform?.let {
+                    EventTimelineLayout.eventProfile(
+                        waveform = it,
+                        eventStartMs = event.startMs,
+                        eventEndMs = event.endMs,
+                        columns = columns,
                     )
+                } ?: FloatArray(columns) { event.peakDbfs }
+                val fill = Path()
+                val outline = Path()
+                fill.moveTo(left, size.height)
+                outline.moveTo(left, size.height)
+                profile.forEachIndexed { index, dbfs ->
+                    val fraction = index.toFloat() / (columns - 1).coerceAtLeast(1)
+                    val x = left + (right - left) * fraction
+                    val y = WaveformScale.dbfsToY(dbfs, size.height)
+                    fill.lineTo(x, y)
+                    if (index == 0) outline.moveTo(x, y) else outline.lineTo(x, y)
                 }
-            }
-
-            waveform?.let {
-                drawWaveform(it, viewport, waveformColor)
+                fill.lineTo(right, size.height)
+                fill.close()
+                drawPath(path = fill, color = eventColor)
+                drawPath(
+                    path = outline,
+                    color = eventOutlineColor,
+                    style = Stroke(width = 1.8f),
+                )
             }
 
             displayedPlayheadMs?.let { playhead ->
@@ -258,27 +277,6 @@ fun WaveformEditor(
                 )
             }
     }
-}
-
-private fun DrawScope.drawWaveform(
-    waveform: WaveformData,
-    viewport: WaveformViewport,
-    color: Color,
-) {
-    val visible = waveform.visibleIndexRange(viewport.startMs, viewport.endMs)
-    if (visible.isEmpty()) return
-    val columns = size.width.toInt().coerceAtLeast(1)
-    val peaks = WaveformPeakSampler.sample(waveform, viewport, columns).levelsDbfs
-    val path = Path()
-    peaks.forEachIndexed { column, dbfs ->
-        val y = WaveformScale.amplitudeBar(dbfs, size.height).top
-        if (column == 0) {
-            path.moveTo(column.toFloat(), y)
-        } else {
-            path.lineTo(column.toFloat(), y)
-        }
-    }
-    drawPath(path = path, color = color, style = Stroke(width = 1.5f))
 }
 
 private fun timeToX(
