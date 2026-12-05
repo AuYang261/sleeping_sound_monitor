@@ -143,7 +143,6 @@ fun SleepSoundsApp(
                         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     },
                     onSetThreshold = viewModel::setThresholdLevel,
-                    onSetContinuousSoundGap = viewModel::setContinuousSoundGapMs,
                     onSeekPlayhead = viewModel::seekPlayhead,
                     onTogglePlayback = viewModel::togglePlayback,
                 )

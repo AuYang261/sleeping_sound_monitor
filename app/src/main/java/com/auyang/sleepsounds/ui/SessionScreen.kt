@@ -205,6 +205,16 @@ fun SessionScreen(
                             height = 250.dp,
                         )
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        Text(
+                            "当前播放 ${UiFormatters.playbackPosition(state.playheadMs, session.totalDurationMs)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Button(
                         onClick = onTogglePlayback,
                         enabled = state.isPlaying ||

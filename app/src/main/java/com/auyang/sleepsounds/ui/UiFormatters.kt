@@ -11,6 +11,11 @@ object UiFormatters {
         return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
     }
 
+    fun playbackPosition(playheadMs: Long?, totalDurationMs: Long): String {
+        if (playheadMs == null) return "--:--:--"
+        return duration(playheadMs.coerceIn(0, totalDurationMs.coerceAtLeast(0)))
+    }
+
     fun storage(bytes: Long): String {
         if (bytes <= 0) return "0 B"
         val megabyte = 1024.0 * 1024.0

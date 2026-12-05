@@ -27,4 +27,12 @@ class UiFormattersTest {
         assertEquals("1 分 29 秒", UiFormatters.eventDuration(89_000))
         assertEquals("2 小时 3 分", UiFormatters.eventDuration(7_380_000))
     }
+
+    @Test
+    fun `playback position is a clamped session clock`() {
+        assertEquals("--:--:--", UiFormatters.playbackPosition(null, 3_600_000))
+        assertEquals("00:00:00", UiFormatters.playbackPosition(0, 3_600_000))
+        assertEquals("01:02:03", UiFormatters.playbackPosition(3_723_000, 4_000_000))
+        assertEquals("01:00:00", UiFormatters.playbackPosition(3_723_000, 3_600_000))
+    }
 }
