@@ -36,11 +36,10 @@ object EventTimelineLayout {
         }
     }
 
-    fun curveForDisplay(
+    fun curveFromAudio(
         waveform: WaveformData?,
         viewport: WaveformViewport,
         columns: Int,
-        eventBars: List<VisibleEventBar>,
     ): FloatArray {
         require(columns > 0) { "Curve columns must be positive" }
         val curve = FloatArray(columns) { FLOOR_DBFS }
@@ -75,13 +74,6 @@ object EventTimelineLayout {
                 curve[column] = previous
             }
         }
-        for (bar in eventBars) {
-            val start = (bar.startFraction * (columns - 1)).toInt().coerceIn(0, columns - 1)
-            val end = (bar.endFraction * (columns - 1)).roundToInt().coerceIn(0, columns - 1)
-            for (column in start..end) {
-                curve[column] = maxOf(curve[column], bar.peakDbfs)
-            }
-        }
         return curve
     }
 
@@ -95,35 +87,23 @@ object EventTimelineLayout {
         return FloatArray(levelsDbfs.size) { index ->
             var sum = 0.0
             var count = 0
+            var minimum = Float.POSITIVE_INFINITY
+            var maximum = Float.NEGATIVE_INFINITY
             for (candidate in (index - radius)..(index + radius)) {
                 if (candidate in levelsDbfs.indices) {
-                    sum += levelsDbfs[candidate]
+                    val level = levelsDbfs[candidate]
+                    sum += level
+                    minimum = minOf(minimum, level)
+                    maximum = maxOf(maximum, level)
                     count += 1
                 }
             }
-            (sum / count).toFloat()
+            if (count <= 2) {
+                (sum / count).toFloat()
+            } else {
+                ((sum - minimum - maximum) / (count - 2)).toFloat()
+            }
         }
     }
 
-    fun qualifyForDisplay(
-        levelsDbfs: FloatArray,
-        eventBars: List<VisibleEventBar>,
-        thresholdDbfs: Float,
-    ): FloatArray {
-        if (levelsDbfs.isEmpty() || eventBars.isEmpty()) {
-            return FloatArray(levelsDbfs.size) { index ->
-                val level = levelsDbfs[index]
-                minOf(level, thresholdDbfs - 0.5f)
-            }
-        }
-        val maximumOutsideEvent = thresholdDbfs - 0.5f
-        return FloatArray(levelsDbfs.size) { index ->
-            val fraction = (index + 0.5f) / levelsDbfs.size
-            val insideEvent = eventBars.any { bar ->
-                fraction >= bar.startFraction && fraction < bar.endFraction
-            }
-            val level = levelsDbfs[index]
-            if (insideEvent) level else minOf(level, maximumOutsideEvent)
-        }
-    }
 }

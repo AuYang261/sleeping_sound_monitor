@@ -1,6 +1,7 @@
 package com.auyang.sleepsounds.ui
 
 import com.auyang.sleepsounds.audio.SoundEvent
+import com.auyang.sleepsounds.waveform.WaveformData
 import com.auyang.sleepsounds.waveform.WaveformViewport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,8 +51,7 @@ class EventTimelineLayoutTest {
             levelsDbfs = isolated,
             columnDurationMs = 30.0,
         )[15]
-        assertTrue(isolatedSmoothed < -45f)
-        assertTrue(isolatedSmoothed > -70f)
+        assertEquals(-50f, isolatedSmoothed, 0f)
         assertEquals(
             -10f,
             EventTimelineLayout.smoothForDisplay(
@@ -63,23 +63,20 @@ class EventTimelineLayoutTest {
     }
 
     @Test
-    fun `non-event curve is capped below threshold instead of removed`() {
-        val capped = EventTimelineLayout.qualifyForDisplay(
-            levelsDbfs = floatArrayOf(-30f, -30f, -60f),
-            eventBars = listOf(
-                VisibleEventBar(
-                    startMs = 0,
-                    endMs = 1_000,
-                    startFraction = 0f,
-                    endFraction = 1f / 3f,
-                    peakDbfs = -30f,
-                ),
-            ),
-            thresholdDbfs = -45f,
+    fun `audio curve is independent of threshold-driven event ranges`() {
+        val waveform = WaveformData(
+            timesMs = LongArray(10) { index -> index * 100L },
+            levelsDbfs = FloatArray(10) { index ->
+                if (index == 5) -20f else -60f
+            },
         )
 
-        assertEquals(-30f, capped[0], 0f)
-        assertEquals(-45.5f, capped[1], 0f)
-        assertEquals(-60f, capped[2], 0f)
+        val curve = EventTimelineLayout.curveFromAudio(
+            waveform = waveform,
+            viewport = WaveformViewport(0, 1_000),
+            columns = 10,
+        )
+
+        assertEquals(-20f, curve[5], 0f)
     }
 }

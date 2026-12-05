@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -90,6 +91,7 @@ fun WaveformEditor(
     val labelTextSize = with(density) { 10.sp.toPx() }
     val thresholdColor = Color(0xFFE5A72F)
     val playheadColor = Color(0xFFD84A4A)
+    val eventRegionColor = Color(0x33405A88)
     val eventOutlineColor = Color(0xFF405A88)
     val gridColor = Color(0x1F45546B)
     val textColor = Color(0xFF637083)
@@ -156,23 +158,26 @@ fun WaveformEditor(
             }
             val columns = size.width.toInt().coerceAtLeast(2)
             val eventBars = EventTimelineLayout.visibleBars(events, viewport)
-            val rawCurve = EventTimelineLayout.curveForDisplay(
+            eventBars.forEach { event ->
+                val left = event.startFraction * size.width
+                val right = event.endFraction * size.width
+                drawRect(
+                    color = eventRegionColor,
+                    topLeft = Offset(left, 0f),
+                    size = Size(width = (right - left).coerceAtLeast(1f), height = size.height),
+                )
+            }
+            val rawCurve = EventTimelineLayout.curveFromAudio(
                 waveform = waveform,
                 viewport = viewport,
                 columns = columns,
-                eventBars = eventBars,
             )
             val smoothedCurve = EventTimelineLayout.smoothForDisplay(
                 levelsDbfs = rawCurve,
                 columnDurationMs = viewport.durationMs.toDouble() / columns,
             )
-            val displayCurve = EventTimelineLayout.qualifyForDisplay(
-                levelsDbfs = smoothedCurve,
-                eventBars = eventBars,
-                thresholdDbfs = latestThreshold,
-            )
             val curvePath = Path()
-            displayCurve.forEachIndexed { index, dbfs ->
+            smoothedCurve.forEachIndexed { index, dbfs ->
                 val x = size.width * index / (columns - 1).coerceAtLeast(1)
                 val y = WaveformScale.dbfsToY(dbfs, size.height)
                 if (index == 0) curvePath.moveTo(x, y) else curvePath.lineTo(x, y)
