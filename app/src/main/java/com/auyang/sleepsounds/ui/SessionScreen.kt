@@ -198,17 +198,31 @@ fun SessionScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text("声音检测", style = MaterialTheme.typography.titleLarge)
-                    Text("音量阈值", style = MaterialTheme.typography.titleMedium)
+                    if (state.waveformLoading) {
+                        Text(
+                            "正在读取波形…",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        WaveformEditor(
+                            waveform = state.waveform,
+                            durationMs = session.totalDurationMs,
+                            events = state.previewEvents,
+                            thresholdDbfs = ThresholdScale.toDbfs(state.thresholdLevel),
+                            onThresholdDbfsChange = { dbfs ->
+                                onSetThreshold(ThresholdScale.fromDbfs(dbfs))
+                            },
+                            height = 250.dp,
+                        )
+                    }
+                    Text(
+                        "音量阈值：上下拖动黄色线",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Text(
                         "滑块 ${state.thresholdLevel} · " +
                             "${ThresholdScale.toDbfs(state.thresholdLevel).toInt()} dBFS",
                         style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Slider(
-                        value = state.thresholdLevel.toFloat(),
-                        onValueChange = { onSetThreshold(it.roundToInt()) },
-                        valueRange = 0f..100f,
-                        steps = 99,
                     )
                     Text("连续声音间隔阈值", style = MaterialTheme.typography.titleMedium)
                     Text(
