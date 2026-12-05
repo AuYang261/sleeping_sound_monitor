@@ -58,6 +58,7 @@ fun WaveformEditor(
     onThresholdDbfsChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 260.dp,
+    fillAvailableHeight: Boolean = false,
 ) {
     val totalDuration = durationMs.coerceAtLeast(1)
     var viewport by remember(waveform, totalDuration) {
@@ -73,12 +74,12 @@ fun WaveformEditor(
     val gridColor = Color(0x1F45546B)
     val textColor = Color(0xFF637083)
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .clipToBounds(),
-    ) {
+    val sizedModifier = if (fillAvailableHeight) {
+        modifier.fillMaxSize()
+    } else {
+        modifier.fillMaxWidth().height(height)
+    }
+    BoxWithConstraints(modifier = sizedModifier.clipToBounds()) {
         val heightPx = with(density) { maxHeight.toPx() }
         val thresholdY = WaveformScale.dbfsToY(latestThreshold, heightPx)
 

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -49,7 +50,6 @@ import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SoundEventEntity
 import com.auyang.sleepsounds.data.SoundLabel
 import java.util.Locale
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 @Composable
@@ -59,12 +59,13 @@ fun SessionScreen(
     onSetThreshold: (Int) -> Unit,
     onSetContinuousSoundGap: (Long) -> Unit,
     onApplyDetection: () -> Unit,
-    onPlayFull: () -> Unit,
+    onPlayFiltered: () -> Unit,
     onPlayEvent: (Long) -> Unit,
     onPause: () -> Unit,
     onExport: (Long, Uri) -> Unit,
     onSetLabel: (Long, SoundLabel) -> Unit,
     onDelete: () -> Unit,
+    onOpenLandscape: () -> Unit,
 ) {
     val session = state.selectedSession
     val context = LocalContext.current
@@ -112,6 +113,9 @@ fun SessionScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = onOpenLandscape) {
+                    Icon(Icons.Default.Fullscreen, contentDescription = "横屏查看波形")
+                }
                 IconButton(onClick = { confirmDelete = true }) {
                     Icon(Icons.Default.Delete, contentDescription = "删除会话")
                 }
@@ -173,20 +177,6 @@ fun SessionScreen(
                         )
                         else -> Unit
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onPlayFull,
-                            enabled = state.chunks.isNotEmpty(),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null)
-                            Text("播放完整录音", modifier = Modifier.padding(start = 6.dp))
-                        }
-                        OutlinedButton(onClick = onPause) {
-                            Icon(Icons.Default.Pause, contentDescription = null)
-                            Text("暂停", modifier = Modifier.padding(start = 6.dp))
-                        }
-                    }
                 }
             }
         }
@@ -214,6 +204,20 @@ fun SessionScreen(
                             },
                             height = 250.dp,
                         )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = onPlayFiltered,
+                            enabled = state.events.isNotEmpty() || state.previewEvents.isNotEmpty(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Text("播放有声片段", modifier = Modifier.padding(start = 6.dp))
+                        }
+                        OutlinedButton(onClick = onPause) {
+                            Icon(Icons.Default.Pause, contentDescription = null)
+                            Text("暂停", modifier = Modifier.padding(start = 6.dp))
+                        }
                     }
                     Text(
                         "音量阈值：上下拖动黄色线",

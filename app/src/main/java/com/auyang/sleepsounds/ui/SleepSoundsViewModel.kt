@@ -259,12 +259,20 @@ class SleepSoundsViewModel(
         }
     }
 
-    fun playFullRecording() {
-        val session = mutableState.value.selectedSession ?: return
-        selectSession(session.id)
-        val chunks = mutableState.value.chunks
-        val firstStart = chunks.minOfOrNull { it.startMs } ?: return
-        playback.playFromSessionMs(chunks, firstStart)
+    fun playFilteredEvents() {
+        val state = mutableState.value
+        val events = if (state.previewEventCount != null || state.settingsDirty) {
+            state.previewEvents
+        } else {
+            state.events.map { event ->
+                SoundEvent(event.startMs, event.endMs, event.peakDbfs)
+            }
+        }
+        if (events.isEmpty()) {
+            showMessage("当前检测参数下没有可播放的有声片段")
+            return
+        }
+        playback.playEvents(state.chunks, events)
     }
 
     fun playEvent(eventId: Long) {

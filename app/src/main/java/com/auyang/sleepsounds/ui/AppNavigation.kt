@@ -1,8 +1,13 @@
 package com.auyang.sleepsounds.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -30,6 +35,7 @@ fun SleepSoundsApp(
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val activity = context.findActivity()
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
@@ -101,7 +107,7 @@ fun SleepSoundsApp(
                     onSetThreshold = viewModel::setThresholdLevel,
                     onSetContinuousSoundGap = viewModel::setContinuousSoundGapMs,
                     onApplyDetection = viewModel::applyDetectionSettingsAndAnalyze,
-                    onPlayFull = viewModel::playFullRecording,
+                    onPlayFiltered = viewModel::playFilteredEvents,
                     onPlayEvent = viewModel::playEvent,
                     onPause = viewModel::pausePlayback,
                     onExport = viewModel::exportEvent,
@@ -111,6 +117,37 @@ fun SleepSoundsApp(
                             navController.popBackStack(Routes.HOME, inclusive = false)
                         }
                     },
+                    onOpenLandscape = {
+                        navController.navigate("${Routes.WAVEFORM}/$sessionId")
+                        activity?.requestedOrientation =
+                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    },
+                )
+            }
+
+            composable(
+                route = "${Routes.WAVEFORM}/{sessionId}",
+                arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
+            ) { entry ->
+                val sessionId = entry.arguments?.getLong("sessionId") ?: return@composable
+                LaunchedEffect(sessionId) {
+                    viewModel.selectSession(sessionId)
+                }
+                BackHandler {
+                    navController.popBackStack()
+                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+                WaveformLandscapeScreen(
+                    state = state,
+                    onBack = {
+                        navController.popBackStack()
+                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    },
+                    onSetThreshold = viewModel::setThresholdLevel,
+                    onSetContinuousSoundGap = viewModel::setContinuousSoundGapMs,
+                    onApplyDetection = viewModel::applyDetectionSettingsAndAnalyze,
+                    onPlayFiltered = viewModel::playFilteredEvents,
+                    onPause = viewModel::pausePlayback,
                 )
             }
         }
@@ -121,4 +158,11 @@ private object Routes {
     const val HOME = "home"
     const val RECORDING = "recording"
     const val SESSION = "session"
+    const val WAVEFORM = "waveform"
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

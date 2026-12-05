@@ -7,57 +7,39 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.data.AudioChunkEntity
 import java.io.File
-import kotlin.math.max
-import kotlin.math.min
-
 class SessionPlayback(context: Context) {
     private val appContext = context.applicationContext
     private val player: ExoPlayer = ExoPlayer.Builder(appContext).build()
 
-    fun playFromSessionMs(
+    fun playEvents(
         chunks: List<AudioChunkEntity>,
-        sessionMs: Long,
-    ): PlaybackTarget? {
+        events: List<SoundEvent>,
+    ): Int {
         val ordered = chunks.sortedBy { it.startMs }
-        val target = TimelineMapper.locate(ordered, sessionMs) ?: return null
-        val targetIndex = ordered.indexOfFirst { it.chunkIndex == target.chunkIndex }
-        if (targetIndex < 0) return null
-        val items = ordered.map { chunk ->
-            MediaItem.fromUri(chunkUri(chunk))
+        val chunksByIndex = ordered.associateBy { it.chunkIndex }
+        val items = FilteredPlaybackPlan.segments(ordered, events).mapNotNull { segment ->
+            val chunk = chunksByIndex[segment.chunkIndex] ?: return@mapNotNull null
+            MediaItem.Builder()
+                .setUri(chunkUri(chunk))
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(segment.startMs)
+                        .setEndPositionMs(segment.endMs)
+                        .build(),
+                )
+                .build()
         }
-        player.setMediaItems(items, targetIndex, target.seekMs)
+        if (items.isEmpty()) return 0
+        player.setMediaItems(items)
         player.prepare()
         player.play()
-        return target
+        return items.size
     }
 
     fun playEvent(
         chunks: List<AudioChunkEntity>,
         event: SoundEvent,
-    ): List<AudioChunkEntity> {
-        val included = TimelineMapper.chunksForEvent(chunks, event)
-        if (included.isEmpty()) return emptyList()
-        val items = included.mapNotNull { chunk ->
-            val localStart = max(0, event.startMs - chunk.startMs)
-            val localEnd = min(chunk.durationMs, event.endMs - chunk.startMs)
-            if (localEnd <= localStart) return@mapNotNull null
-            MediaItem.Builder()
-                .setUri(chunkUri(chunk))
-                .setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(localStart)
-                        .setEndPositionMs(localEnd)
-                        .setRelativeToDefaultPosition(true)
-                        .build(),
-                )
-                .build()
-        }
-        if (items.isEmpty()) return emptyList()
-        player.setMediaItems(items)
-        player.prepare()
-        player.play()
-        return included
-    }
+    ): Int = playEvents(chunks, listOf(event))
 
     fun pause() {
         player.pause()
