@@ -3,6 +3,7 @@ package com.auyang.sleepsounds.ui
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.waveform.WaveformData
 import com.auyang.sleepsounds.waveform.WaveformViewport
+import kotlin.math.roundToInt
 
 data class VisibleEventBar(
     val startMs: Long,
@@ -13,7 +14,6 @@ data class VisibleEventBar(
 )
 
 object EventTimelineLayout {
-    private const val MAX_EVENT_SOURCE_POINTS = 8_192
     private const val SAMPLES_PER_COLUMN = 8
     private const val FLOOR_DBFS = -70f
 
@@ -36,35 +36,94 @@ object EventTimelineLayout {
         }
     }
 
-    fun eventProfile(
-        waveform: WaveformData,
-        eventStartMs: Long,
-        eventEndMs: Long,
+    fun curveForDisplay(
+        waveform: WaveformData?,
+        viewport: WaveformViewport,
         columns: Int,
+        eventBars: List<VisibleEventBar>,
     ): FloatArray {
-        require(columns > 0) { "Event profile columns must be positive" }
-        val profile = FloatArray(columns) { FLOOR_DBFS }
-        if (eventEndMs <= eventStartMs) return profile
-        val visible = waveform.visibleIndexRange(eventStartMs, eventEndMs)
-        if (visible.isEmpty()) return profile
+        require(columns > 0) { "Curve columns must be positive" }
+        val curve = FloatArray(columns) { FLOOR_DBFS }
+        val hasSample = BooleanArray(columns)
+        val visible = waveform?.visibleIndexRange(viewport.startMs, viewport.endMs)
+        if (waveform != null && visible != null && !visible.isEmpty()) {
+            val visibleCount = visible.last - visible.first + 1
+            val maximumSamples = columns * SAMPLES_PER_COLUMN
+            val stride = if (visibleCount <= maximumSamples) {
+                1
+            } else {
+                (visibleCount + maximumSamples - 1) / maximumSamples
+            }
+            var index = visible.first
+            while (index <= visible.last) {
+                val fraction = (
+                    (waveform.timesMs[index] - viewport.startMs).toDouble() /
+                        viewport.durationMs
+                    ).coerceIn(0.0, 1.0)
+                val column = (fraction * (columns - 1)).roundToInt()
+                curve[column] = maxOf(curve[column], waveform.levelsDbfs[index])
+                hasSample[column] = true
+                index += stride
+            }
+        }
 
-        val visibleCount = visible.last - visible.first + 1
-        val stride = if (visibleCount <= MAX_EVENT_SOURCE_POINTS) {
-            1
-        } else {
-            (
-                visibleCount.toDouble() /
-                    (columns.toDouble() * SAMPLES_PER_COLUMN)
-                ).toInt().coerceAtLeast(1)
+        var previous = FLOOR_DBFS
+        for (column in curve.indices) {
+            if (hasSample[column]) {
+                previous = curve[column]
+            } else {
+                curve[column] = previous
+            }
         }
-        var index = visible.first
-        val eventDuration = eventEndMs - eventStartMs
-        while (index <= visible.last) {
-            val fraction = (waveform.timesMs[index] - eventStartMs).toDouble() / eventDuration
-            val column = (fraction * columns).toInt().coerceIn(0, columns - 1)
-            profile[column] = maxOf(profile[column], waveform.levelsDbfs[index])
-            index += stride
+        for (bar in eventBars) {
+            val start = (bar.startFraction * (columns - 1)).toInt().coerceIn(0, columns - 1)
+            val end = (bar.endFraction * (columns - 1)).roundToInt().coerceIn(0, columns - 1)
+            for (column in start..end) {
+                curve[column] = maxOf(curve[column], bar.peakDbfs)
+            }
         }
-        return profile
+        return curve
+    }
+
+    fun smoothForDisplay(
+        levelsDbfs: FloatArray,
+        columnDurationMs: Double,
+        windowMs: Long = 300,
+    ): FloatArray {
+        if (levelsDbfs.isEmpty() || columnDurationMs <= 0.0) return levelsDbfs
+        val radius = (windowMs / (2.0 * columnDurationMs)).roundToInt().coerceAtLeast(1)
+        return FloatArray(levelsDbfs.size) { index ->
+            var sum = 0.0
+            var count = 0
+            for (candidate in (index - radius)..(index + radius)) {
+                if (candidate in levelsDbfs.indices) {
+                    sum += levelsDbfs[candidate]
+                    count += 1
+                }
+            }
+            (sum / count).toFloat()
+        }
+    }
+
+    fun qualifyForDisplay(
+        levelsDbfs: FloatArray,
+        eventBars: List<VisibleEventBar>,
+        thresholdDbfs: Float,
+    ): FloatArray {
+        if (levelsDbfs.isEmpty() || eventBars.isEmpty()) {
+            return FloatArray(levelsDbfs.size) { index ->
+                val level = levelsDbfs[index]
+                minOf(level, thresholdDbfs - 0.5f)
+            }
+        }
+        val maximumOutsideEvent = thresholdDbfs - 0.5f
+        return FloatArray(levelsDbfs.size) { index ->
+            val fraction = (index + 0.5f) / levelsDbfs.size
+            val insideEvent = eventBars.any { bar ->
+                fraction >= bar.startFraction && fraction < bar.endFraction
+            }
+            val level = levelsDbfs[index]
+            if (insideEvent) level else minOf(level, maximumOutsideEvent)
+        }
     }
 }

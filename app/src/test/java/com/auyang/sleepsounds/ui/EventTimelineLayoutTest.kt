@@ -1,7 +1,6 @@
 package com.auyang.sleepsounds.ui
 
 import com.auyang.sleepsounds.audio.SoundEvent
-import com.auyang.sleepsounds.waveform.WaveformData
 import com.auyang.sleepsounds.waveform.WaveformViewport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,26 +40,46 @@ class EventTimelineLayoutTest {
     }
 
     @Test
-    fun `event profile contains only samples inside that event`() {
-        val frameCount = 1_000
-        val waveform = WaveformData(
-            timesMs = LongArray(frameCount) { index -> index * 10L },
-            levelsDbfs = FloatArray(frameCount) { index ->
-                when (index * 10L) {
-                    2_000L -> -12f
-                    7_000L -> -5f
-                    else -> -70f
-                }
-            },
+    fun `300 millisecond smoothing removes isolated spikes but keeps sustained peaks`() {
+        val isolated = FloatArray(30) { -50f }.apply { this[15] = -10f }
+        val sustained = FloatArray(30) { -70f }.apply {
+            for (index in 10..20) this[index] = -10f
+        }
+
+        val isolatedSmoothed = EventTimelineLayout.smoothForDisplay(
+            levelsDbfs = isolated,
+            columnDurationMs = 30.0,
+        )[15]
+        assertTrue(isolatedSmoothed < -45f)
+        assertTrue(isolatedSmoothed > -70f)
+        assertEquals(
+            -10f,
+            EventTimelineLayout.smoothForDisplay(
+                levelsDbfs = sustained,
+                columnDurationMs = 30.0,
+            )[15],
+            0f,
         )
-        val profile = EventTimelineLayout.eventProfile(
-            waveform = waveform,
-            eventStartMs = 1_000,
-            eventEndMs = 5_000,
-            columns = 20,
+    }
+
+    @Test
+    fun `non-event curve is capped below threshold instead of removed`() {
+        val capped = EventTimelineLayout.qualifyForDisplay(
+            levelsDbfs = floatArrayOf(-30f, -30f, -60f),
+            eventBars = listOf(
+                VisibleEventBar(
+                    startMs = 0,
+                    endMs = 1_000,
+                    startFraction = 0f,
+                    endFraction = 1f / 3f,
+                    peakDbfs = -30f,
+                ),
+            ),
+            thresholdDbfs = -45f,
         )
 
-        assertEquals(-12f, requireNotNull(profile.maxOrNull()), 0f)
-        assertTrue(profile.none { it == -5f })
+        assertEquals(-30f, capped[0], 0f)
+        assertEquals(-45.5f, capped[1], 0f)
+        assertEquals(-60f, capped[2], 0f)
     }
 }
