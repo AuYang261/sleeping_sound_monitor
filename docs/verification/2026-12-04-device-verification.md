@@ -17,10 +17,10 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 | 项目 | 结果 |
 | --- | --- |
 | 干净构建 | PASS，`BUILD SUCCESSFUL` |
-| JVM/Robolectric 测试 | PASS，69 tests，0 failures |
+| JVM/Robolectric 测试 | PASS，70 tests，0 failures |
 | Android Lint | PASS，0 errors |
-| APK | 64,549,592 bytes |
-| SHA-256 | `346CC5B66EA467F8AB2AE5757119EE150A0D01538C47211E5FAB871D9EFE94A7` |
+| APK | 64,550,020 bytes |
+| SHA-256 | `77E10DC0ABF3A94E06BCDDDB05E49B44D5EA8B587D404385571E852CFAD797EE` |
 
 测试覆盖：
 

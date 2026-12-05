@@ -18,7 +18,6 @@ import com.auyang.sleepsounds.analysis.AnalysisWorker
 import com.auyang.sleepsounds.audio.AmplitudeEnvelopeStore
 import com.auyang.sleepsounds.audio.DetectionConfig
 import com.auyang.sleepsounds.audio.EventDetector
-import com.auyang.sleepsounds.audio.LevelFrame
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
 import com.auyang.sleepsounds.data.AudioChunkEntity
@@ -261,6 +260,10 @@ class SleepSoundsViewModel(
 
     fun playFilteredEvents() {
         val state = mutableState.value
+        if (state.previewLoading) {
+            showMessage("正在更新有声片段，请稍候")
+            return
+        }
         val events = if (state.previewEventCount != null || state.settingsDirty) {
             state.previewEvents
         } else {
@@ -379,31 +382,32 @@ class SleepSoundsViewModel(
             delay(200)
             val count = withContext(Dispatchers.Default) {
                 runCatching {
-                    val frames = mutableState.value.waveform
-                        ?.takeIf { waveformSessionId == session.id }
-                        ?.let { waveform ->
-                            List(waveform.timesMs.size) { index ->
-                                LevelFrame(
-                                    timeMs = waveform.timesMs[index],
-                                    rmsDbfs = waveform.levelsDbfs[index],
-                                )
-                            }
-                        }
-                        ?: buildList {
-                            chunks.forEach { chunk ->
-                                addAll(
-                                    AmplitudeEnvelopeStore.read(
-                                        repository.sessionDirectory(session.id),
-                                        chunk.chunkIndex,
-                                    ),
-                                )
-                            }
-                        }
-                    val events = EventDetector(
+                    val detector = EventDetector(
                         DetectionConfig(mergeGapMs = continuousSoundGapMs),
                     )
-                        .detect(frames, ThresholdScale.toDbfs(thresholdLevel))
-                    events
+                    val thresholdDbfs = ThresholdScale.toDbfs(thresholdLevel)
+                    mutableState.value.waveform
+                        ?.takeIf { waveformSessionId == session.id }
+                        ?.let { waveform ->
+                            detector.detect(
+                                timesMs = waveform.timesMs,
+                                levelsDbfs = waveform.levelsDbfs,
+                                thresholdDbfs = thresholdDbfs,
+                            )
+                        }
+                        ?: run {
+                            val frames = buildList {
+                                chunks.forEach { chunk ->
+                                    addAll(
+                                        AmplitudeEnvelopeStore.read(
+                                            repository.sessionDirectory(session.id),
+                                            chunk.chunkIndex,
+                                        ),
+                                    )
+                                }
+                            }
+                            detector.detect(frames, thresholdDbfs)
+                        }
                 }.getOrNull()
             }
             mutableState.update {
@@ -426,23 +430,32 @@ class SleepSoundsViewModel(
                     it
                 }
             }
-            val waveform = WaveformLoader().load(
-                sessionDir = repository.sessionDirectory(sessionId),
-                chunks = chunks,
-            )
-            if (selectedSessionId != sessionId) return@launch
-            waveformSessionId = sessionId
-            mutableState.update {
-                it.copy(
-                    waveform = waveform,
-                    waveformLoading = false,
-                    previewEventCount = null,
+            try {
+                val waveform = WaveformLoader().load(
+                    sessionDir = repository.sessionDirectory(sessionId),
+                    chunks = chunks,
                 )
+                if (selectedSessionId != sessionId) return@launch
+                waveformSessionId = sessionId
+                mutableState.update {
+                    it.copy(
+                        waveform = waveform,
+                        waveformLoading = false,
+                        previewEventCount = null,
+                    )
+                }
+                previewDetection(
+                    thresholdLevel = mutableState.value.thresholdLevel,
+                    continuousSoundGapMs = mutableState.value.continuousSoundGapMs,
+                )
+            } catch (error: Exception) {
+                if (selectedSessionId == sessionId) {
+                    mutableState.update {
+                        it.copy(waveformLoading = false)
+                    }
+                    showMessage("波形读取失败：${error.message}")
+                }
             }
-            previewDetection(
-                thresholdLevel = mutableState.value.thresholdLevel,
-                continuousSoundGapMs = mutableState.value.continuousSoundGapMs,
-            )
         }
     }
 

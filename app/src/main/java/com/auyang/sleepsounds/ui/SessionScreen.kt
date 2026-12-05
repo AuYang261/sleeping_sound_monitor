@@ -208,7 +208,8 @@ fun SessionScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = onPlayFiltered,
-                            enabled = state.events.isNotEmpty() || state.previewEvents.isNotEmpty(),
+                            enabled = !state.previewLoading &&
+                                (state.events.isNotEmpty() || state.previewEvents.isNotEmpty()),
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null)

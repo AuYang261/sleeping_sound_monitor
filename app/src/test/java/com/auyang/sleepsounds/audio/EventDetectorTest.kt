@@ -197,6 +197,27 @@ class EventDetectorTest {
         assertEquals(startMs + 1_800, event.endMs)
     }
 
+    @Test
+    fun `array input produces the same events without level objects`() {
+        val frames = buildFrames(
+            startMs = 5_000,
+            quietFramesBefore = 100,
+            loudFrames = 30,
+            gapMs = 4_900,
+            secondLoudFrames = 30,
+            quietFramesAfter = 200,
+        )
+        val expected = detector().detect(frames, thresholdDbfs = -45f)
+
+        val actual = detector().detect(
+            timesMs = LongArray(frames.size) { frames[it].timeMs },
+            levelsDbfs = FloatArray(frames.size) { frames[it].rmsDbfs },
+            thresholdDbfs = -45f,
+        )
+
+        assertEquals(expected, actual)
+    }
+
     private fun detector() = EventDetector(
         DetectionConfig(
             frameMs = 10,

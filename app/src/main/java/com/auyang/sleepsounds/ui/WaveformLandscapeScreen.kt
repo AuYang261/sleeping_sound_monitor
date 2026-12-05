@@ -167,7 +167,7 @@ fun WaveformLandscapeScreen(
                 }
                 Button(
                     onClick = onPlayFiltered,
-                    enabled = state.previewEvents.isNotEmpty(),
+                    enabled = !state.previewLoading && state.previewEvents.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null)

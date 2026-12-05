@@ -49,13 +49,42 @@ data class DetectionConfig(
 class EventDetector(
     private val config: DetectionConfig = DetectionConfig(),
 ) {
-    fun detect(frames: List<LevelFrame>, thresholdDbfs: Float): List<SoundEvent> {
-        if (frames.isEmpty()) return emptyList()
+    fun detect(frames: List<LevelFrame>, thresholdDbfs: Float): List<SoundEvent> =
+        detect(
+            frameCount = frames.size,
+            timeAt = { frames[it].timeMs },
+            levelAt = { frames[it].rmsDbfs },
+            thresholdDbfs = thresholdDbfs,
+        )
 
-        val rawEvents = findRawEvents(frames, thresholdDbfs)
+    fun detect(
+        timesMs: LongArray,
+        levelsDbfs: FloatArray,
+        thresholdDbfs: Float,
+    ): List<SoundEvent> {
+        require(timesMs.size == levelsDbfs.size) {
+            "Timestamp and level arrays must have the same size"
+        }
+        return detect(
+            frameCount = timesMs.size,
+            timeAt = { timesMs[it] },
+            levelAt = { levelsDbfs[it] },
+            thresholdDbfs = thresholdDbfs,
+        )
+    }
+
+    private fun detect(
+        frameCount: Int,
+        timeAt: (Int) -> Long,
+        levelAt: (Int) -> Float,
+        thresholdDbfs: Float,
+    ): List<SoundEvent> {
+        if (frameCount == 0) return emptyList()
+
+        val rawEvents = findRawEvents(frameCount, timeAt, levelAt, thresholdDbfs)
         val mergedEvents = merge(rawEvents)
-        val sessionStartMs = frames.first().timeMs
-        val sessionEndMs = frames.last().timeMs + config.frameMs
+        val sessionStartMs = timeAt(0)
+        val sessionEndMs = timeAt(frameCount - 1) + config.frameMs
 
         return mergedEvents.map { event ->
             val paddedStart = (event.startMs - config.leadMs).coerceAtLeast(sessionStartMs)
@@ -65,7 +94,9 @@ class EventDetector(
     }
 
     private fun findRawEvents(
-        frames: List<LevelFrame>,
+        frameCount: Int,
+        timeAt: (Int) -> Long,
+        levelAt: (Int) -> Float,
         thresholdDbfs: Float,
     ): List<SoundEvent> {
         val events = mutableListOf<SoundEvent>()
@@ -89,21 +120,23 @@ class EventDetector(
             peakDbfs = Float.NEGATIVE_INFINITY
         }
 
-        frames.forEach { frame ->
+        repeat(frameCount) { index ->
+            val frameTimeMs = timeAt(index)
+            val frameDbfs = levelAt(index)
             val previousTime = previousFrameTimeMs
-            if (previousTime != null && frame.timeMs - previousTime > config.frameMs) {
+            if (previousTime != null && frameTimeMs - previousTime > config.frameMs) {
                 finishCurrentEvent()
             }
-            val isAboveThreshold = frame.rmsDbfs > thresholdDbfs
+            val isAboveThreshold = frameDbfs > thresholdDbfs
             if (isAboveThreshold) {
-                if (startMs == null) startMs = frame.timeMs
+                if (startMs == null) startMs = frameTimeMs
                 samplesAboveThreshold += 1
-                endMs = frame.timeMs + config.frameMs
-                peakDbfs = maxOf(peakDbfs, frame.rmsDbfs)
+                endMs = frameTimeMs + config.frameMs
+                peakDbfs = maxOf(peakDbfs, frameDbfs)
             } else {
                 finishCurrentEvent()
             }
-            previousFrameTimeMs = frame.timeMs
+            previousFrameTimeMs = frameTimeMs
         }
         finishCurrentEvent()
         return events
