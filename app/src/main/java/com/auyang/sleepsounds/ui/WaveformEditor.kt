@@ -42,30 +42,6 @@ import com.auyang.sleepsounds.waveform.WaveformData
 import com.auyang.sleepsounds.waveform.WaveformViewport
 import kotlin.math.roundToLong
 
-object WaveformScale {
-    const val MIN_DBFS = -70f
-    const val MAX_DBFS = 0f
-
-    fun dbfsToY(dbfs: Float, heightPx: Float): Float {
-        val fraction = ((MAX_DBFS - dbfs) / (MAX_DBFS - MIN_DBFS)).coerceIn(0f, 1f)
-        return fraction * heightPx
-    }
-
-    fun yToDbfs(y: Float, heightPx: Float): Float {
-        if (heightPx <= 0f) return MIN_DBFS
-        val fraction = (y / heightPx).coerceIn(0f, 1f)
-        return MAX_DBFS - fraction * (MAX_DBFS - MIN_DBFS)
-    }
-
-    fun amplitudeBar(dbfs: Float, heightPx: Float): AmplitudeBar =
-        AmplitudeBar(top = dbfsToY(dbfs, heightPx), bottom = heightPx)
-}
-
-data class AmplitudeBar(
-    val top: Float,
-    val bottom: Float,
-)
-
 @Composable
 fun WaveformEditor(
     waveform: WaveformData?,
@@ -95,6 +71,9 @@ fun WaveformEditor(
     val eventOutlineColor = Color(0xFF405A88)
     val gridColor = Color(0x1F45546B)
     val textColor = Color(0xFF637083)
+    val waveformAxis = remember(waveform) {
+        WaveformAxis.fromWaveform(waveform)
+    }
     var dragOriginMs by remember { mutableStateOf<Long?>(null) }
     var dragPlayheadMs by remember { mutableStateOf<Long?>(null) }
     var dragDeltaPx by remember { mutableStateOf(0f) }
@@ -115,7 +94,7 @@ fun WaveformEditor(
     BoxWithConstraints(modifier = sizedModifier.clipToBounds()) {
         val heightPx = with(density) { maxHeight.toPx() }
         val widthPx = with(density) { maxWidth.toPx() }
-        val thresholdY = WaveformScale.dbfsToY(latestThreshold, heightPx)
+        val thresholdY = waveformAxis.dbfsToY(latestThreshold, heightPx)
         val playheadDragState = rememberDraggableState { delta ->
             val origin = dragOriginMs ?: return@rememberDraggableState
             dragDeltaPx += delta
@@ -152,8 +131,8 @@ fun WaveformEditor(
                 },
         ) {
             drawRect(Color(0xFFF7F8FC))
-            listOf(0f, -20f, -40f, -60f).forEach { dbfs ->
-                val y = WaveformScale.dbfsToY(dbfs, size.height)
+            listOf(0f, 1f / 3f, 2f / 3f, 1f).forEach { fraction ->
+                val y = fraction * size.height
                 drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
             }
             val columns = size.width.toInt().coerceAtLeast(2)
@@ -179,7 +158,7 @@ fun WaveformEditor(
             val curvePath = Path()
             smoothedCurve.forEachIndexed { index, dbfs ->
                 val x = size.width * index / (columns - 1).coerceAtLeast(1)
-                val y = WaveformScale.dbfsToY(dbfs, size.height)
+                val y = waveformAxis.dbfsToY(dbfs, size.height)
                 if (index == 0) curvePath.moveTo(x, y) else curvePath.lineTo(x, y)
             }
             drawPath(
@@ -205,7 +184,7 @@ fun WaveformEditor(
                 }
             }
 
-            val lineY = WaveformScale.dbfsToY(latestThreshold, size.height)
+            val lineY = waveformAxis.dbfsToY(latestThreshold, size.height)
             drawLine(
                 color = thresholdColor,
                 start = Offset(0f, lineY),
@@ -229,9 +208,9 @@ fun WaveformEditor(
                 .pointerInput(heightPx) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
-                        val currentY = WaveformScale.dbfsToY(latestThreshold, heightPx)
+                        val currentY = waveformAxis.dbfsToY(latestThreshold, heightPx)
                         onThresholdDbfsChange(
-                            WaveformScale.yToDbfs(
+                            waveformAxis.yToDbfs(
                                 (currentY + dragAmount.y).coerceIn(0f, heightPx),
                                 heightPx,
                             ),

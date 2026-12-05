@@ -1,0 +1,33 @@
+package com.auyang.sleepsounds.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class WaveformAxisTest {
+    @Test
+    fun `axis follows whole recording levels with padding`() {
+        val axis = WaveformAxis.fromLevels(floatArrayOf(-50f, -20f, -40f))
+
+        assertEquals(-53f, axis.minDbfs, 0.001f)
+        assertEquals(-17f, axis.maxDbfs, 0.001f)
+    }
+
+    @Test
+    fun `axis keeps a minimum ten decibel span for flat signals`() {
+        val axis = WaveformAxis.fromLevels(floatArrayOf(-40f, -40f, -40f))
+
+        assertEquals(-45f, axis.minDbfs, 0.001f)
+        assertEquals(-35f, axis.maxDbfs, 0.001f)
+    }
+
+    @Test
+    fun `axis maps decibels to height and back`() {
+        val axis = WaveformAxis(minDbfs = -70f, maxDbfs = 0f)
+
+        assertEquals(0f, axis.dbfsToY(0f, 300f), 0.001f)
+        assertEquals(300f, axis.dbfsToY(-70f, 300f), 0.001f)
+        for (y in listOf(0f, 75f, 150f, 300f)) {
+            assertEquals(y, axis.dbfsToY(axis.yToDbfs(y, 300f), 300f), 0.001f)
+        }
+    }
+}
