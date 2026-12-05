@@ -4,13 +4,19 @@ import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +70,9 @@ fun WaveformEditor(
     events: List<SoundEvent>,
     thresholdDbfs: Float,
     onThresholdDbfsChange: (Float) -> Unit,
+    playheadMs: Long? = null,
+    isPlaying: Boolean = false,
+    onPlayheadSeek: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
     height: Dp = 260.dp,
     fillAvailableHeight: Boolean = false,
@@ -74,13 +83,22 @@ fun WaveformEditor(
     }
     val latestViewport by rememberUpdatedState(viewport)
     val latestThreshold by rememberUpdatedState(thresholdDbfs)
+    val latestPlayhead by rememberUpdatedState(playheadMs)
     val density = LocalDensity.current
     val labelTextSize = with(density) { 10.sp.toPx() }
     val thresholdColor = Color(0xFFE5A72F)
+    val playheadColor = Color(0xFFD84A4A)
     val waveformColor = Color(0xFF486487)
     val eventColor = Color(0x33405A88)
     val gridColor = Color(0x1F45546B)
     val textColor = Color(0xFF637083)
+
+    LaunchedEffect(playheadMs, isPlaying) {
+        val currentPlayhead = playheadMs
+        if (isPlaying && currentPlayhead != null) {
+            viewport = viewport.ensureTimeVisible(currentPlayhead, totalDuration)
+        }
+    }
 
     val sizedModifier = if (fillAvailableHeight) {
         modifier.fillMaxSize()
@@ -89,7 +107,14 @@ fun WaveformEditor(
     }
     BoxWithConstraints(modifier = sizedModifier.clipToBounds()) {
         val heightPx = with(density) { maxHeight.toPx() }
+        val widthPx = with(density) { maxWidth.toPx() }
         val thresholdY = WaveformScale.dbfsToY(latestThreshold, heightPx)
+        val playheadDragState = rememberDraggableState { delta ->
+            val current = latestPlayhead ?: return@rememberDraggableState
+            val currentX = timeToX(current, latestViewport, widthPx)
+            val newX = (currentX + delta).coerceIn(0f, widthPx)
+            onPlayheadSeek(latestViewport.timeAt(newX / widthPx))
+        }
 
         Canvas(
             modifier = Modifier
@@ -140,6 +165,23 @@ fun WaveformEditor(
                 drawWaveform(it, viewport, waveformColor)
             }
 
+            playheadMs?.let { playhead ->
+                if (playhead in viewport.startMs..viewport.endMs) {
+                    val x = timeToX(playhead, viewport, size.width)
+                    drawLine(
+                        color = playheadColor,
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 3f,
+                    )
+                    drawCircle(
+                        color = playheadColor,
+                        radius = 6f,
+                        center = Offset(x, 6f),
+                    )
+                }
+            }
+
             val lineY = WaveformScale.dbfsToY(latestThreshold, size.height)
             drawLine(
                 color = thresholdColor,
@@ -174,6 +216,22 @@ fun WaveformEditor(
                     }
                 },
         )
+
+        latestPlayhead
+            ?.takeIf { it in viewport.startMs..viewport.endMs }
+            ?.let { playhead ->
+                val playheadX = timeToX(playhead, viewport, widthPx)
+                Box(
+                    modifier = Modifier
+                        .width(32.dp)
+                        .fillMaxHeight()
+                        .offset(x = with(density) { playheadX.toDp() } - 16.dp)
+                        .draggable(
+                            state = playheadDragState,
+                            orientation = Orientation.Horizontal,
+                        ),
+                )
+            }
     }
 }
 
@@ -204,7 +262,7 @@ private fun DrawScope.drawWaveform(
     }
 }
 
-private fun DrawScope.timeToX(
+private fun timeToX(
     timeMs: Long,
     viewport: WaveformViewport,
     widthPx: Float,

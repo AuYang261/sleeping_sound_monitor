@@ -106,6 +106,7 @@ fun SleepSoundsApp(
                     onBack = { navController.popBackStack() },
                     onSetThreshold = viewModel::setThresholdLevel,
                     onSetContinuousSoundGap = viewModel::setContinuousSoundGapMs,
+                    onSeekPlayhead = viewModel::seekPlayhead,
                     onTogglePlayback = viewModel::togglePlayback,
                     onPlayEvent = viewModel::playEvent,
                     onExport = viewModel::exportEvent,
@@ -143,6 +144,7 @@ fun SleepSoundsApp(
                     },
                     onSetThreshold = viewModel::setThresholdLevel,
                     onSetContinuousSoundGap = viewModel::setContinuousSoundGapMs,
+                    onSeekPlayhead = viewModel::seekPlayhead,
                     onTogglePlayback = viewModel::togglePlayback,
                 )
             }

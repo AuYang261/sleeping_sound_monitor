@@ -21,6 +21,8 @@
 - 横屏按钮进入/退出横屏；横屏必须同时显示大波形和主要控制。
 - 停止拖动约 600 ms 后自动保存检测参数，不显示“应用并重新分析”按钮。
 - 播放和暂停使用同一个切换按钮。
+- 播放时每 100 ms 更新波形播放头，并按原始会话时间映射跨分块位置。
+- 播放头支持横向拖动；拖动后使用同一段映射把会话时间定位到过滤播放队列。
 
 ## Review Focus
 
@@ -173,10 +175,11 @@ Run: `git add app/src && git commit -m "feat: add interactive waveform editor"`
   - `SleepSoundsViewModel.pausePlayback()`.
   - `onToggleOrientation` callback from Activity.
   - No full-recording playback method or button.
+  - `SleepUiState.playheadMs: Long?` and `SessionPlayback.currentSessionTimeMs()`.
 
 - [ ] **Step 1: Write failing playback ordering test**
 
-Extract event-to-media-item range mapping into a pure helper and assert two events with a silent gap produce clips in chronological order and omit the gap.
+Extract event-to-media-item range mapping into a pure helper. Assert two events with a silent gap produce clips in chronological order and omit the gap, and that a 1,000 ms player position inside a clip starting at chunk 600,000 + local 5,000 maps to session time 606,000.
 
 - [ ] **Step 2: Run and confirm failure**
 
@@ -195,12 +198,16 @@ Delete `playFullRecording`, the full playback button and unused controller metho
 
 Add a header icon in SessionScreen. The Activity toggles between sensor-landscape and sensor-portrait. In landscape use a row layout: waveform fills the left side; interval slider, preview and apply button fill the right side.
 
-- [ ] **Step 6: Run full verification**
+- [ ] **Step 6: Add the playback head**
+
+Pass `playheadMs` into the portrait and landscape waveform editors, draw a high-contrast vertical line, and recenter the viewport when the playhead moves outside a zoomed view.
+
+- [ ] **Step 7: Run full verification**
 
 Run: `gradle clean :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug`
 Expected: build success, all tests pass, lint 0 errors.
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 8: Commit**
 
 Run: `git add app/src && git commit -m "feat: add filtered waveform playback and landscape mode"`
 

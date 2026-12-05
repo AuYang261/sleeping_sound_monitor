@@ -60,6 +60,7 @@ data class SleepUiState(
     val previewEventCount: Int? = null,
     val previewLoading: Boolean = false,
     val isPlaying: Boolean = false,
+    val playheadMs: Long? = null,
     val auditionActive: Boolean = false,
     val message: String? = null,
 )
@@ -69,9 +70,15 @@ class SleepSoundsViewModel(
 ) : ViewModel() {
     private val repository = app.repository
     private val recorder = app.recorderController
-    private val playback = SessionPlayback(app) { playing ->
-        mutableState.update { it.copy(isPlaying = playing) }
-    }
+    private val playback = SessionPlayback(
+        context = app,
+        playbackStateCallback = { playing ->
+            mutableState.update { it.copy(isPlaying = playing) }
+        },
+        progressCallback = { sessionMs ->
+            mutableState.update { it.copy(playheadMs = sessionMs) }
+        },
+    )
     private val exporter = ClipExporter()
     private val mutableState = MutableStateFlow(
         SleepUiState(recorder = recorder.currentState()),
@@ -152,6 +159,7 @@ class SleepSoundsViewModel(
             }.collect { (session, chunks, events) ->
                 val sessionChanged = mutableState.value.selectedSession?.id != sessionId
                 if (sessionChanged) {
+                    playback.clear()
                     waveformLoadJob?.cancel()
                     settingsPersistJob?.cancel()
                     waveformSessionId = null
@@ -177,6 +185,7 @@ class SleepSoundsViewModel(
                         waveform = if (sessionChanged) null else it.waveform,
                         waveformLoading = if (sessionChanged) false else it.waveformLoading,
                         previewEvents = if (sessionChanged) emptyList() else it.previewEvents,
+                        playheadMs = if (sessionChanged) null else it.playheadMs,
                         thresholdLevel = threshold,
                         continuousSoundGapMs = continuousGap,
                         settingsDirty = isSettingsDirty(threshold, continuousGap, session),
@@ -207,6 +216,7 @@ class SleepSoundsViewModel(
 
     fun setThresholdLevel(level: Int) {
         val clamped = level.coerceIn(0, 100)
+        playback.clear()
         mutableState.update {
             it.copy(
                 thresholdLevel = clamped,
@@ -227,6 +237,7 @@ class SleepSoundsViewModel(
 
     fun setContinuousSoundGapMs(gapMs: Long) {
         val clamped = (((gapMs + 50L) / 100L) * 100L).coerceIn(0, 30_000)
+        playback.clear()
         mutableState.update {
             it.copy(
                 continuousSoundGapMs = clamped,
@@ -272,6 +283,7 @@ class SleepSoundsViewModel(
             showMessage("正在更新有声片段，请稍候")
             return
         }
+        if (playback.resume()) return
         val events = if (state.previewEventCount != null || state.settingsDirty) {
             state.previewEvents
         } else {
@@ -284,6 +296,13 @@ class SleepSoundsViewModel(
             return
         }
         playback.playEvents(state.chunks, events)
+    }
+
+    fun seekPlayhead(sessionTimeMs: Long) {
+        val duration = mutableState.value.selectedSession?.totalDurationMs ?: return
+        val clamped = sessionTimeMs.coerceIn(0, duration)
+        mutableState.update { it.copy(playheadMs = clamped) }
+        playback.seekToSessionTime(clamped)
     }
 
     fun playEvent(eventId: Long) {
@@ -326,6 +345,7 @@ class SleepSoundsViewModel(
         viewModelScope.launch {
             try {
                 playback.pause()
+                playback.clear()
                 settingsPersistJob?.cancel()
                 repository.deleteSession(sessionId)
                 selectedSessionId = null
@@ -343,6 +363,7 @@ class SleepSoundsViewModel(
                         previewEvents = emptyList(),
                         previewEventCount = null,
                         isPlaying = false,
+                        playheadMs = null,
                     )
                 }
                 onDeleted()

@@ -8,20 +8,39 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.data.AudioChunkEntity
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 class SessionPlayback(
     context: Context,
     playbackStateCallback: (Boolean) -> Unit = {},
+    private val progressCallback: (Long?) -> Unit = {},
 ) {
     private val appContext = context.applicationContext
     private val player: ExoPlayer = ExoPlayer.Builder(appContext).build()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val stateReporter = PlaybackStateReporter(playbackStateCallback)
+    private var activeChunks: List<AudioChunkEntity> = emptyList()
+    private var activeSegments: List<PlaybackSegment> = emptyList()
+    private var progressJob: Job? = null
 
     init {
         player.addListener(
             object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     stateReporter.update(isPlaying)
+                    if (isPlaying) {
+                        startProgressUpdates()
+                    } else {
+                        reportProgress()
+                        progressJob?.cancel()
+                    }
                 }
             },
         )
@@ -33,7 +52,9 @@ class SessionPlayback(
     ): Int {
         val ordered = chunks.sortedBy { it.startMs }
         val chunksByIndex = ordered.associateBy { it.chunkIndex }
-        val items = FilteredPlaybackPlan.segments(ordered, events).mapNotNull { segment ->
+        activeChunks = ordered
+        activeSegments = FilteredPlaybackPlan.segments(ordered, events)
+        val items = activeSegments.mapNotNull { segment ->
             val chunk = chunksByIndex[segment.chunkIndex] ?: return@mapNotNull null
             MediaItem.Builder()
                 .setUri(chunkUri(chunk))
@@ -61,8 +82,62 @@ class SessionPlayback(
         player.pause()
     }
 
+    fun resume(): Boolean {
+        if (activeSegments.isEmpty()) return false
+        if (player.playbackState == Player.STATE_ENDED) {
+            player.seekTo(0, 0)
+        }
+        player.play()
+        return true
+    }
+
+    fun clear() {
+        player.pause()
+        player.clearMediaItems()
+        activeChunks = emptyList()
+        activeSegments = emptyList()
+        progressCallback(null)
+    }
+
+    fun currentSessionTimeMs(): Long? {
+        val mediaIndex = player.currentMediaItemIndex
+        val segment = activeSegments.getOrNull(mediaIndex) ?: return null
+        return FilteredPlaybackPlan.sessionTimeAt(
+            chunks = activeChunks,
+            segment = segment,
+            positionInSegmentMs = player.currentPosition,
+        )
+    }
+
+    fun seekToSessionTime(sessionTimeMs: Long): Boolean {
+        val target = FilteredPlaybackPlan.seekTarget(
+            chunks = activeChunks,
+            segments = activeSegments,
+            sessionTimeMs = sessionTimeMs,
+        ) ?: return false
+        player.seekTo(target.mediaItemIndex, target.positionInSegmentMs)
+        progressCallback(target.sessionTimeMs)
+        return true
+    }
+
     fun release() {
+        progressJob?.cancel()
+        scope.cancel()
         player.release()
+    }
+
+    private fun startProgressUpdates() {
+        if (progressJob?.isActive == true) return
+        progressJob = scope.launch {
+            while (isActive) {
+                reportProgress()
+                delay(100)
+            }
+        }
+    }
+
+    private fun reportProgress() {
+        progressCallback(currentSessionTimeMs())
     }
 
     private fun chunkUri(chunk: AudioChunkEntity): Uri {

@@ -48,6 +48,100 @@ class FilteredPlaybackPlanTest {
         )
     }
 
+    @Test
+    fun `player position maps back to original session time`() {
+        val segment = PlaybackSegment(
+            chunkIndex = 1,
+            startMs = 5_000,
+            endMs = 9_000,
+        )
+
+        assertEquals(
+            606_000L,
+            FilteredPlaybackPlan.sessionTimeAt(
+                chunks = chunks,
+                segment = segment,
+                positionInSegmentMs = 1_000,
+            ),
+        )
+    }
+
+    @Test
+    fun `position outside the segment is clamped`() {
+        val segment = PlaybackSegment(
+            chunkIndex = 1,
+            startMs = 5_000,
+            endMs = 9_000,
+        )
+
+        assertEquals(
+            605_000L,
+            FilteredPlaybackPlan.sessionTimeAt(chunks, segment, -1_000),
+        )
+        assertEquals(
+            609_000L,
+            FilteredPlaybackPlan.sessionTimeAt(chunks, segment, 10_000),
+        )
+    }
+
+    @Test
+    fun `seek inside a playable event uses that media item`() {
+        val segments = listOf(
+            PlaybackSegment(chunkIndex = 0, startMs = 1_000, endMs = 6_000),
+            PlaybackSegment(chunkIndex = 1, startMs = 5_000, endMs = 10_000),
+        )
+
+        assertEquals(
+            FilteredSeekTarget(
+                mediaItemIndex = 0,
+                positionInSegmentMs = 1_000,
+                sessionTimeMs = 2_000,
+            ),
+            FilteredPlaybackPlan.seekTarget(
+                chunks = chunks,
+                segments = segments,
+                sessionTimeMs = 2_000,
+            ),
+        )
+    }
+
+    @Test
+    fun `seek in silence moves to the next playable event`() {
+        val segments = listOf(
+            PlaybackSegment(chunkIndex = 0, startMs = 1_000, endMs = 6_000),
+            PlaybackSegment(chunkIndex = 1, startMs = 5_000, endMs = 10_000),
+        )
+
+        assertEquals(
+            FilteredSeekTarget(
+                mediaItemIndex = 1,
+                positionInSegmentMs = 0,
+                sessionTimeMs = 605_000,
+            ),
+            FilteredPlaybackPlan.seekTarget(
+                chunks = chunks,
+                segments = segments,
+                sessionTimeMs = 100_000,
+            ),
+        )
+    }
+
+    @Test
+    fun `seek after the last event clamps to its end`() {
+        val segments = listOf(
+            PlaybackSegment(chunkIndex = 1, startMs = 5_000, endMs = 10_000),
+        )
+
+        assertEquals(
+            FilteredSeekTarget(
+                mediaItemIndex = 0,
+                positionInSegmentMs = 5_000,
+                sessionTimeMs = 610_000,
+            ),
+            FilteredPlaybackPlan.seekTarget(chunks, segments, 700_000),
+        )
+    }
+
     private fun chunk(index: Int, startMs: Long) = AudioChunkEntity(
         id = index.toLong() + 1,
         sessionId = 1,

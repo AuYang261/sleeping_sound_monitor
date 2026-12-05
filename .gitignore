@@ -2,6 +2,7 @@
 .idea/
 .tools/
 .android-sdk/
+.android-avd/
 .superpowers/
 **/build/
 local.properties

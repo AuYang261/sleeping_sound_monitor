@@ -56,6 +56,7 @@ fun SessionScreen(
     onBack: () -> Unit,
     onSetThreshold: (Int) -> Unit,
     onSetContinuousSoundGap: (Long) -> Unit,
+    onSeekPlayhead: (Long) -> Unit,
     onTogglePlayback: () -> Unit,
     onPlayEvent: (Long) -> Unit,
     onExport: (Long, Uri) -> Unit,
@@ -198,6 +199,9 @@ fun SessionScreen(
                             onThresholdDbfsChange = { dbfs ->
                                 onSetThreshold(ThresholdScale.fromDbfs(dbfs))
                             },
+                            playheadMs = state.playheadMs,
+                            isPlaying = state.isPlaying,
+                            onPlayheadSeek = onSeekPlayhead,
                             height = 250.dp,
                         )
                     }

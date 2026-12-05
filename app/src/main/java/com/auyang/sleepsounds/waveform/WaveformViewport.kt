@@ -43,6 +43,17 @@ data class WaveformViewport(
     fun timeAt(fraction: Float): Long =
         startMs + (durationMs * fraction.coerceIn(0f, 1f)).roundToLong()
 
+    fun ensureTimeVisible(timeMs: Long, totalDurationMs: Long): WaveformViewport {
+        if (timeMs in startMs..endMs) return this
+        val maximumStart = (totalDurationMs - durationMs).coerceAtLeast(0)
+        val newStart = if (timeMs > endMs) {
+            (timeMs - (durationMs * 0.9).roundToLong()).coerceIn(0, maximumStart)
+        } else {
+            (timeMs - (durationMs * 0.1).roundToLong()).coerceIn(0, maximumStart)
+        }
+        return WaveformViewport(newStart, newStart + durationMs)
+    }
+
     companion object {
         const val MIN_WINDOW_MS = 30_000L
 

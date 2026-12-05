@@ -69,4 +69,22 @@ class WaveformViewportTest {
         assertTrue(zoomed.startMs >= 0)
         assertTrue(zoomed.endMs <= 60_000)
     }
+
+    @Test
+    fun `playhead is brought into view without changing zoom`() {
+        val viewport = WaveformViewport(10_000, 20_000)
+
+        assertEquals(
+            WaveformViewport(15_000, 25_000),
+            viewport.ensureTimeVisible(timeMs = 24_000, totalDurationMs = 60_000),
+        )
+        assertEquals(
+            WaveformViewport(0, 10_000),
+            viewport.ensureTimeVisible(timeMs = 1_000, totalDurationMs = 60_000),
+        )
+        assertEquals(
+            viewport,
+            viewport.ensureTimeVisible(timeMs = 15_000, totalDurationMs = 60_000),
+        )
+    }
 }

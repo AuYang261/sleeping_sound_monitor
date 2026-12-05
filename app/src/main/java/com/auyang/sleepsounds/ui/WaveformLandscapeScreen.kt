@@ -35,6 +35,7 @@ fun WaveformLandscapeScreen(
     onBack: () -> Unit,
     onSetThreshold: (Int) -> Unit,
     onSetContinuousSoundGap: (Long) -> Unit,
+    onSeekPlayhead: (Long) -> Unit,
     onTogglePlayback: () -> Unit,
 ) {
     val session = state.selectedSession
@@ -91,6 +92,9 @@ fun WaveformLandscapeScreen(
                     onThresholdDbfsChange = { dbfs ->
                         onSetThreshold(ThresholdScale.fromDbfs(dbfs))
                     },
+                    playheadMs = state.playheadMs,
+                    isPlaying = state.isPlaying,
+                    onPlayheadSeek = onSeekPlayhead,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
