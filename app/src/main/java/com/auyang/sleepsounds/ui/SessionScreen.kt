@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +30,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -144,36 +144,6 @@ fun SessionScreen(
                         "${UiFormatters.duration(session.totalDurationMs)} · " +
                             "${state.events.size} 个有声片段 · ${session.state.displayName()}",
                     )
-                    if (session.gapSummary.isNotBlank()) {
-                        Text(
-                            session.gapSummary,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    session.analysisError?.let { error ->
-                        Text(
-                            error,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    when (session.state) {
-                        SessionState.ANALYZING,
-                        SessionState.RECORDED -> {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            Text("正在分析完整录音，原始文件不会被修改。")
-                        }
-                        SessionState.FAILED -> Text(
-                            "分析失败，调整检测参数后会自动重试。",
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        SessionState.INTERRUPTED -> Text(
-                            "本次录音包含中断，仍可播放已经保存的分块。",
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        else -> Unit
-                    }
                 }
             }
         }
@@ -185,25 +155,32 @@ fun SessionScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text("声音检测", style = MaterialTheme.typography.titleLarge)
-                    if (state.waveformLoading) {
-                        Text(
-                            "正在读取波形…",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        WaveformEditor(
-                            waveform = state.waveform,
-                            durationMs = session.totalDurationMs,
-                            events = state.previewEvents,
-                            thresholdDbfs = ThresholdScale.toDbfs(state.thresholdLevel),
-                            onThresholdDbfsChange = { dbfs ->
-                                onSetThreshold(ThresholdScale.fromDbfs(dbfs))
-                            },
-                            playheadMs = state.playheadMs,
-                            isPlaying = state.isPlaying,
-                            onPlayheadSeek = onSeekPlayhead,
-                            height = 250.dp,
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(250.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (state.waveformLoading) {
+                            Text(
+                                "正在读取波形…",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            WaveformEditor(
+                                waveform = state.waveform,
+                                durationMs = session.totalDurationMs,
+                                events = state.previewEvents,
+                                thresholdDbfs = ThresholdScale.toDbfs(state.thresholdLevel),
+                                onThresholdDbfsChange = { dbfs ->
+                                    onSetThreshold(ThresholdScale.fromDbfs(dbfs))
+                                },
+                                playheadMs = state.playheadMs,
+                                isPlaying = state.isPlaying,
+                                onPlayheadSeek = onSeekPlayhead,
+                                height = 250.dp,
+                            )
+                        }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),

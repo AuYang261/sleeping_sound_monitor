@@ -1,5 +1,6 @@
 package com.auyang.sleepsounds.ui
 
+import com.auyang.sleepsounds.waveform.WaveformData
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -29,5 +30,18 @@ class WaveformAxisTest {
         for (y in listOf(0f, 75f, 150f, 300f)) {
             assertEquals(y, axis.dbfsToY(axis.yToDbfs(y, 300f), 300f), 0.001f)
         }
+    }
+
+    @Test
+    fun `axis ignores isolated raw spikes removed by curve smoothing`() {
+        val levels = FloatArray(100) { -60f }.apply { this[50] = -5f }
+        val waveform = WaveformData(
+            timesMs = LongArray(levels.size) { index -> index * 30L },
+            levelsDbfs = levels,
+        )
+
+        val axis = WaveformAxis.fromWaveform(waveform)
+
+        assertEquals(-55f, axis.maxDbfs, 0.001f)
     }
 }

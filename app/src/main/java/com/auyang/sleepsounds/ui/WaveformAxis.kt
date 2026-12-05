@@ -1,6 +1,7 @@
 package com.auyang.sleepsounds.ui
 
 import com.auyang.sleepsounds.waveform.WaveformData
+import com.auyang.sleepsounds.waveform.WaveformViewport
 
 data class WaveformAxis(
     val minDbfs: Float,
@@ -28,12 +29,25 @@ data class WaveformAxis(
         private const val DEFAULT_MIN_DBFS = -70f
         private const val DEFAULT_MAX_DBFS = 0f
         private const val MINIMUM_SPAN_DBFS = 10f
+        private const val MAX_AXIS_COLUMNS = 4_096
 
-        fun fromWaveform(waveform: WaveformData?): WaveformAxis =
-            waveform?.let { fromLevels(it.levelsDbfs) } ?: WaveformAxis(
-                DEFAULT_MIN_DBFS,
-                DEFAULT_MAX_DBFS,
+        fun fromWaveform(waveform: WaveformData?): WaveformAxis {
+            if (waveform == null || waveform.levelsDbfs.isEmpty()) {
+                return WaveformAxis(DEFAULT_MIN_DBFS, DEFAULT_MAX_DBFS)
+            }
+            val startMs = waveform.timesMs.first()
+            val endMs = (waveform.timesMs.last() + 30L).coerceAtLeast(startMs + 1L)
+            val viewport = WaveformViewport(startMs, endMs)
+            val columns = waveform.levelsDbfs.size
+                .coerceAtMost(MAX_AXIS_COLUMNS)
+                .coerceAtLeast(8)
+            val curve = EventTimelineLayout.curveFromAudio(waveform, viewport, columns)
+            val smoothed = EventTimelineLayout.smoothForDisplay(
+                levelsDbfs = curve,
+                columnDurationMs = viewport.durationMs.toDouble() / columns,
             )
+            return fromLevels(smoothed)
+        }
 
         fun fromLevels(levelsDbfs: FloatArray): WaveformAxis {
             var observedMin = Float.POSITIVE_INFINITY
