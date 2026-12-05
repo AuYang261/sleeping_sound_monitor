@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 在会话详情中加入可缩放、可平移、可拖动音量阈值线的波形视图，只播放当前阈值命中的连续声音事件，并支持按钮切换横屏。
+**Goal:** 在会话详情中加入可缩放、可平移、可拖动音量阈值线的波形视图，只播放当前阈值命中的连续声音事件，自动保存参数，并支持按钮切换横屏。
 
-**Architecture:** ViewModel 从现有 30 ms 包络文件加载压缩时间线数组，Compose Canvas 按当前视口降采样绘制镜像波形；事件预览由同一阈值检测器实时生成，Media3 播放器把命中事件的片段拼成连续播放列表。横屏切换由 Activity orientation API 控制，竖屏和横屏使用不同布局密度。
+**Architecture:** ViewModel 从现有 30 ms 包络文件加载压缩时间线数组，Compose Canvas 按当前视口降采样绘制从底部向上的单侧包络；事件预览由同一阈值检测器实时生成，Media3 播放器把命中事件的片段拼成连续播放列表。横屏切换由 Activity orientation API 控制，竖屏和横屏使用不同布局密度。
 
 **Tech Stack:** Kotlin、Jetpack Compose Canvas/gesture APIs、Media3、Room、JUnit、Android Lint。
 
@@ -13,12 +13,14 @@
 ## Global Constraints
 
 - 波形数据来自现有 `AmplitudeEnvelopeStore`，不重新编码或改写原始 M4A。
-- 显示 30 ms RMS/dBFS 包络的镜像波形，不显示有符号 PCM。
+- 显示 30 ms RMS/dBFS 包络的单侧波形，不显示有符号 PCM。
 - 不提供“播放完整原声”。
 - 播放按时间顺序播放所有命中事件，自动跳过事件之间的静音。
 - 连续声音间隔阈值保持 `0–30 秒`、步进 `0.1 秒`、默认 `5 秒`。
 - 缩放下限窗口为 30 秒，最大范围为整个会话。
 - 横屏按钮进入/退出横屏；横屏必须同时显示大波形和主要控制。
+- 停止拖动约 600 ms 后自动保存检测参数，不显示“应用并重新分析”按钮。
+- 播放和暂停使用同一个切换按钮。
 
 ## Review Focus
 

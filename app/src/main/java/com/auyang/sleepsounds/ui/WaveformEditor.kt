@@ -47,7 +47,15 @@ object WaveformScale {
         val fraction = (y / heightPx).coerceIn(0f, 1f)
         return MAX_DBFS - fraction * (MAX_DBFS - MIN_DBFS)
     }
+
+    fun amplitudeBar(dbfs: Float, heightPx: Float): AmplitudeBar =
+        AmplitudeBar(top = dbfsToY(dbfs, heightPx), bottom = heightPx)
 }
+
+data class AmplitudeBar(
+    val top: Float,
+    val bottom: Float,
+)
 
 @Composable
 fun WaveformEditor(
@@ -184,16 +192,13 @@ private fun DrawScope.drawWaveform(
         val column = x.toInt().coerceIn(0, columns - 1)
         peaks[column] = maxOf(peaks[column], waveform.levelsDbfs[index])
     }
-    val centerY = size.height / 2f
     peaks.forEachIndexed { column, dbfs ->
         if (dbfs <= WaveformScale.MIN_DBFS) return@forEachIndexed
-        val halfHeight = ((dbfs - WaveformScale.MIN_DBFS) /
-            (WaveformScale.MAX_DBFS - WaveformScale.MIN_DBFS))
-            .coerceIn(0f, 1f) * size.height * 0.46f
+        val bar = WaveformScale.amplitudeBar(dbfs, size.height)
         drawLine(
             color = color,
-            start = Offset(column.toFloat(), centerY - halfHeight),
-            end = Offset(column.toFloat(), centerY + halfHeight),
+            start = Offset(column.toFloat(), bar.bottom),
+            end = Offset(column.toFloat(), bar.top),
             strokeWidth = 1f,
         )
     }

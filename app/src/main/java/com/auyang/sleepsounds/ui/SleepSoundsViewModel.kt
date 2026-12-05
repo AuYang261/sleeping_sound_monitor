@@ -59,6 +59,7 @@ data class SleepUiState(
     val previewEvents: List<SoundEvent> = emptyList(),
     val previewEventCount: Int? = null,
     val previewLoading: Boolean = false,
+    val isPlaying: Boolean = false,
     val auditionActive: Boolean = false,
     val message: String? = null,
 )
@@ -68,7 +69,9 @@ class SleepSoundsViewModel(
 ) : ViewModel() {
     private val repository = app.repository
     private val recorder = app.recorderController
-    private val playback = SessionPlayback(app)
+    private val playback = SessionPlayback(app) { playing ->
+        mutableState.update { it.copy(isPlaying = playing) }
+    }
     private val exporter = ClipExporter()
     private val mutableState = MutableStateFlow(
         SleepUiState(recorder = recorder.currentState()),
@@ -80,6 +83,7 @@ class SleepSoundsViewModel(
     private var waveformLoadJob: Job? = null
     private var waveformSessionId: Long? = null
     private var previewJob: Job? = null
+    private var settingsPersistJob: Job? = null
     private var auditionJob: Job? = null
     private var auditionRecorder: MediaRecorder? = null
     private var auditionPlayer: MediaPlayer? = null
@@ -149,6 +153,7 @@ class SleepSoundsViewModel(
                 val sessionChanged = mutableState.value.selectedSession?.id != sessionId
                 if (sessionChanged) {
                     waveformLoadJob?.cancel()
+                    settingsPersistJob?.cancel()
                     waveformSessionId = null
                 }
                 mutableState.update {
@@ -217,6 +222,7 @@ class SleepSoundsViewModel(
             thresholdLevel = clamped,
             continuousSoundGapMs = mutableState.value.continuousSoundGapMs,
         )
+        scheduleDetectionSettingsSave()
     }
 
     fun setContinuousSoundGapMs(gapMs: Long) {
@@ -236,19 +242,16 @@ class SleepSoundsViewModel(
             thresholdLevel = mutableState.value.thresholdLevel,
             continuousSoundGapMs = clamped,
         )
+        scheduleDetectionSettingsSave()
     }
 
-    fun applyDetectionSettingsAndAnalyze() {
+    private fun persistDetectionSettingsAndAnalyze() {
         val session = mutableState.value.selectedSession ?: return
         val level = mutableState.value.thresholdLevel
         val gapMs = mutableState.value.continuousSoundGapMs
         viewModelScope.launch {
             repository.updateDetectionSettings(session.id, level, gapMs)
             AnalysisWorker.enqueue(app, session.id)
-            showMessage(
-                "已按 ${ThresholdScale.toDbfs(level).toInt()} dBFS、" +
-                    "${gapMs / 1_000.0} 秒间隔重新分析",
-            )
         }
     }
 
@@ -258,8 +261,13 @@ class SleepSoundsViewModel(
         }
     }
 
-    fun playFilteredEvents() {
+    fun togglePlayback() {
         val state = mutableState.value
+        if (state.isPlaying) {
+            playback.pause()
+            mutableState.update { it.copy(isPlaying = false) }
+            return
+        }
         if (state.previewLoading) {
             showMessage("正在更新有声片段，请稍候")
             return
@@ -284,10 +292,6 @@ class SleepSoundsViewModel(
             mutableState.value.chunks,
             SoundEvent(event.startMs, event.endMs, event.peakDbfs),
         )
-    }
-
-    fun pausePlayback() {
-        playback.pause()
     }
 
     fun exportEvent(eventId: Long, destination: Uri) {
@@ -322,6 +326,7 @@ class SleepSoundsViewModel(
         viewModelScope.launch {
             try {
                 playback.pause()
+                settingsPersistJob?.cancel()
                 repository.deleteSession(sessionId)
                 selectedSessionId = null
                 detailJob?.cancel()
@@ -337,6 +342,7 @@ class SleepSoundsViewModel(
                         waveformLoading = false,
                         previewEvents = emptyList(),
                         previewEventCount = null,
+                        isPlaying = false,
                     )
                 }
                 onDeleted()
@@ -539,6 +545,17 @@ class SleepSoundsViewModel(
 
     private fun showMessage(message: String) {
         mutableState.update { it.copy(message = message) }
+    }
+
+    private fun scheduleDetectionSettingsSave() {
+        val session = mutableState.value.selectedSession ?: return
+        settingsPersistJob?.cancel()
+        settingsPersistJob = viewModelScope.launch {
+            delay(600)
+            if (selectedSessionId == session.id) {
+                persistDetectionSettingsAndAnalyze()
+            }
+        }
     }
 
     private fun isSettingsDirty(

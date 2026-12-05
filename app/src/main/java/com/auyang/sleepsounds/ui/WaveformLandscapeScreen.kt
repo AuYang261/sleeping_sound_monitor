@@ -14,13 +14,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.auyang.sleepsounds.audio.ThresholdScale
-import com.auyang.sleepsounds.data.SessionState
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -38,9 +35,7 @@ fun WaveformLandscapeScreen(
     onBack: () -> Unit,
     onSetThreshold: (Int) -> Unit,
     onSetContinuousSoundGap: (Long) -> Unit,
-    onApplyDetection: () -> Unit,
-    onPlayFiltered: () -> Unit,
-    onPause: () -> Unit,
+    onTogglePlayback: () -> Unit,
 ) {
     val session = state.selectedSession
     Column(
@@ -143,43 +138,31 @@ fun WaveformLandscapeScreen(
                 )
                 if (state.settingsDirty) {
                     Text(
-                        "参数已修改，尚未应用",
+                        "参数已修改，正在自动更新…",
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 Button(
-                    onClick = onApplyDetection,
-                    enabled = state.chunks.isNotEmpty() &&
-                        AnalysisButtonPolicy.enabled(session.state),
+                    onClick = onTogglePlayback,
+                    enabled = state.isPlaying ||
+                        (!state.previewLoading && state.previewEvents.isNotEmpty()),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    if (session.state != SessionState.ANALYZING) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                    }
+                    Icon(
+                        if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = null,
+                    )
                     Text(
-                        AnalysisButtonPolicy.label(
-                            sessionState = session.state,
-                            settingsDirty = state.settingsDirty,
-                        ),
+                        if (state.isPlaying) "暂停" else "播放有声事件",
                         modifier = Modifier.padding(start = 6.dp),
                     )
                 }
-                Button(
-                    onClick = onPlayFiltered,
-                    enabled = !state.previewLoading && state.previewEvents.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null)
-                    Text("播放有声事件", modifier = Modifier.padding(start = 6.dp))
-                }
-                OutlinedButton(
-                    onClick = onPause,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.Pause, contentDescription = null)
-                    Text("暂停", modifier = Modifier.padding(start = 6.dp))
-                }
+                Text(
+                    "检测参数会在停止调整后自动保存",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

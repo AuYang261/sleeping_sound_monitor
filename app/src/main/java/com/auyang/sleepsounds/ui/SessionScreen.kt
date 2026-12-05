@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -32,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,10 +56,8 @@ fun SessionScreen(
     onBack: () -> Unit,
     onSetThreshold: (Int) -> Unit,
     onSetContinuousSoundGap: (Long) -> Unit,
-    onApplyDetection: () -> Unit,
-    onPlayFiltered: () -> Unit,
+    onTogglePlayback: () -> Unit,
     onPlayEvent: (Long) -> Unit,
-    onPause: () -> Unit,
     onExport: (Long, Uri) -> Unit,
     onSetLabel: (Long, SoundLabel) -> Unit,
     onDelete: () -> Unit,
@@ -168,7 +164,7 @@ fun SessionScreen(
                             Text("正在分析完整录音，原始文件不会被修改。")
                         }
                         SessionState.FAILED -> Text(
-                            "分析失败，可以使用下方的分析按钮重试。",
+                            "分析失败，调整检测参数后会自动重试。",
                             color = MaterialTheme.colorScheme.error,
                         )
                         SessionState.INTERRUPTED -> Text(
@@ -205,20 +201,24 @@ fun SessionScreen(
                             height = 250.dp,
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onPlayFiltered,
-                            enabled = !state.previewLoading &&
-                                (state.events.isNotEmpty() || state.previewEvents.isNotEmpty()),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null)
-                            Text("播放有声片段", modifier = Modifier.padding(start = 6.dp))
-                        }
-                        OutlinedButton(onClick = onPause) {
-                            Icon(Icons.Default.Pause, contentDescription = null)
-                            Text("暂停", modifier = Modifier.padding(start = 6.dp))
-                        }
+                    Button(
+                        onClick = onTogglePlayback,
+                        enabled = state.isPlaying ||
+                            (
+                                !state.previewLoading &&
+                                    (state.events.isNotEmpty() ||
+                                        state.previewEvents.isNotEmpty())
+                                ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = null,
+                        )
+                        Text(
+                            if (state.isPlaying) "暂停" else "播放有声片段",
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
                     }
                     Text(
                         "音量阈值：上下拖动黄色线",
@@ -259,26 +259,9 @@ fun SessionScreen(
                     )
                     if (state.settingsDirty) {
                         Text(
-                            "参数已修改，尚未应用",
+                            "参数已修改，正在自动更新…",
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Button(
-                        onClick = onApplyDetection,
-                        enabled = state.chunks.isNotEmpty() &&
-                            AnalysisButtonPolicy.enabled(session.state),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        if (session.state != SessionState.ANALYZING) {
-                            Icon(Icons.Default.Refresh, contentDescription = null)
-                        }
-                        Text(
-                            AnalysisButtonPolicy.label(
-                                sessionState = session.state,
-                                settingsDirty = state.settingsDirty,
-                            ),
-                            modifier = Modifier.padding(start = 6.dp),
                         )
                     }
                 }

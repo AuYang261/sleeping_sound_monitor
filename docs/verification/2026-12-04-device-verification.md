@@ -17,10 +17,10 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 | 项目 | 结果 |
 | --- | --- |
 | 干净构建 | PASS，`BUILD SUCCESSFUL` |
-| JVM/Robolectric 测试 | PASS，70 tests，0 failures |
+| JVM/Robolectric 测试 | PASS，69 tests，0 failures |
 | Android Lint | PASS，0 errors |
-| APK | 64,550,020 bytes |
-| SHA-256 | `77E10DC0ABF3A94E06BCDDDB05E49B44D5EA8B587D404385571E852CFAD797EE` |
+| APK | 64,541,332 bytes |
+| SHA-256 | `69289E22092334CEA15205C54EF855F2DF7CB18B49A83733A3D6D96AAB9B70B0` |
 
 测试覆盖：
 
@@ -46,7 +46,7 @@ gradle clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 - 序列号：`3AP0224B14123995`
 - 系统报告：Android 12 / API 31
 - APK 安装和覆盖升级：PASS
-- v0.1.0 最终安装包与当次本地构建 APK 的 SHA-256 完全一致：`7AB78F435EE60C206EC1FCDB4C4C6C1C4D0F9C3E7A837B79F79FED542785FC33`
+- 波形版最终安装包与本地构建 APK 的 SHA-256 完全一致：`69289E22092334CEA15205C54EF855F2DF7CB18B49A83733A3D6D96AAB9B70B0`
 - 应用冷启动和页面导航：PASS
 - 应用自身 AndroidRuntime 崩溃：未发现
 
@@ -81,6 +81,10 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - [x] “应用阈值”和“重新分析”已合并为一个动态分析按钮。
 - [x] 参数修改时显示“应用并重新分析”，参数已保存时显示“重新分析”；用户调整的间隔值在重新打开会话后恢复。
 - [x] 89 秒长事件使用“1 分 29 秒”的易读时长格式显示。
+- [x] 波形改为底部向上的单侧音量包络，避免重复显示镜像的下半部分。
+- [x] 阈值线可拖动；实机从 `-53 dBFS` 调到 `-23 dBFS` 时，预计事件数从 12 变为 0。
+- [x] 停止调整 600 ms 后自动保存并刷新正式结果，不再显示“应用并重新分析”按钮。
+- [x] 播放按钮播放时切换为“暂停”，再次点击恢复；修复了回调命名冲突导致的崩溃循环。
 
 ### 中断和恢复
 

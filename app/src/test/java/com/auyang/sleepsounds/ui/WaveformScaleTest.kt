@@ -28,4 +28,12 @@ class WaveformScaleTest {
         assertEquals(0f, WaveformScale.yToDbfs(-10f, 300f), 0.001f)
         assertEquals(-70f, WaveformScale.yToDbfs(320f, 300f), 0.001f)
     }
+
+    @Test
+    fun `waveform amplitude rises upward from the baseline`() {
+        val bar = WaveformScale.amplitudeBar(-35f, 300f)
+
+        assertEquals(150f, bar.top, 0.001f)
+        assertEquals(300f, bar.bottom, 0.001f)
+    }
 }

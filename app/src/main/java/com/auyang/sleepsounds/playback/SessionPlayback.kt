@@ -3,13 +3,29 @@ package com.auyang.sleepsounds.playback
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.data.AudioChunkEntity
 import java.io.File
-class SessionPlayback(context: Context) {
+
+class SessionPlayback(
+    context: Context,
+    playbackStateCallback: (Boolean) -> Unit = {},
+) {
     private val appContext = context.applicationContext
     private val player: ExoPlayer = ExoPlayer.Builder(appContext).build()
+    private val stateReporter = PlaybackStateReporter(playbackStateCallback)
+
+    init {
+        player.addListener(
+            object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    stateReporter.update(isPlaying)
+                }
+            },
+        )
+    }
 
     fun playEvents(
         chunks: List<AudioChunkEntity>,
