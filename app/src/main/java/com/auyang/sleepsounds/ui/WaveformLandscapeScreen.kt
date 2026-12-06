@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
 
 @Composable
@@ -31,8 +33,18 @@ fun WaveformLandscapeScreen(
     onSetThreshold: (Int) -> Unit,
     onSeekPlayhead: (Long) -> Unit,
     onTogglePlayback: () -> Unit,
+    onSetPlaybackSpeed: (Float) -> Unit,
 ) {
     val session = state.selectedSession
+    val playbackEvents = if (state.previewEventCount != null || state.settingsDirty) {
+        state.previewEvents
+    } else {
+        state.events.map { event -> SoundEvent(event.startMs, event.endMs, event.peakDbfs) }
+    }
+    val currentEventDurationMs = UiFormatters.currentEventDurationMs(
+        playheadMs = state.playheadMs,
+        events = playbackEvents,
+    )
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -98,14 +110,45 @@ fun WaveformLandscapeScreen(
                         modifier = Modifier.size(22.dp),
                     )
                 }
-                Text(
-                    UiFormatters.playbackPosition(
-                        state.playheadMs,
-                        session?.totalDurationMs ?: 0,
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                )
+                Column(modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(
+                        buildString {
+                            append(
+                                UiFormatters.playbackPosition(
+                                    state.playheadMs,
+                                    session?.totalDurationMs ?: 0,
+                                ),
+                            )
+                            val playheadMs = state.playheadMs
+                            if (playheadMs != null && session != null) {
+                                append(" · ")
+                                append(
+                                    UiFormatters.absolutePlaybackTime(
+                                        startedAtEpochMs = session.startedAtEpochMs,
+                                        playheadMs = playheadMs,
+                                    ),
+                                )
+                            }
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (state.playheadMs != null) {
+                        Text(
+                            "当前片段 " +
+                                (currentEventDurationMs?.let(UiFormatters::eventDuration)
+                                    ?: "--"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (state.playheadMs != null) {
+                    PlaybackSpeedControl(
+                        speed = state.playbackSpeed,
+                        onSpeedChange = onSetPlaybackSpeed,
+                        modifier = Modifier.width(96.dp),
+                    )
+                }
             }
         }
 

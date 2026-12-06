@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
 import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SoundEventEntity
@@ -58,6 +60,7 @@ fun SessionScreen(
     onSetContinuousSoundGap: (Long) -> Unit,
     onSeekPlayhead: (Long) -> Unit,
     onTogglePlayback: () -> Unit,
+    onSetPlaybackSpeed: (Float) -> Unit,
     onPlayEvent: (Long) -> Unit,
     onExport: (Long, Uri) -> Unit,
     onSetLabel: (Long, SoundLabel) -> Unit,
@@ -65,6 +68,15 @@ fun SessionScreen(
     onOpenLandscape: () -> Unit,
 ) {
     val session = state.selectedSession
+    val playbackEvents = if (state.previewEventCount != null || state.settingsDirty) {
+        state.previewEvents
+    } else {
+        state.events.map { event -> SoundEvent(event.startMs, event.endMs, event.peakDbfs) }
+    }
+    val currentEventDurationMs = UiFormatters.currentEventDurationMs(
+        playheadMs = state.playheadMs,
+        events = playbackEvents,
+    )
     val context = LocalContext.current
     val sessionBytes = remember(state.chunks, session?.id) {
         session?.let { selected ->
@@ -182,34 +194,80 @@ fun SessionScreen(
                             )
                         }
                     }
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
                             "当前播放 ${UiFormatters.playbackPosition(state.playheadMs, session.totalDurationMs)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                    Button(
-                        onClick = onTogglePlayback,
-                        enabled = state.isPlaying ||
-                            (
-                                !state.previewLoading &&
-                                    (state.events.isNotEmpty() ||
-                                        state.previewEvents.isNotEmpty())
+                        state.playheadMs?.let { playheadMs ->
+                            Text(
+                                "绝对时间 " + UiFormatters.absolutePlaybackTime(
+                                    startedAtEpochMs = session.startedAtEpochMs,
+                                    playheadMs = playheadMs,
                                 ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = null,
-                        )
-                        Text(
-                            if (state.isPlaying) "暂停" else "播放有声片段",
-                            modifier = Modifier.padding(start = 6.dp),
-                        )
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                "当前片段总时长 " +
+                                    (currentEventDurationMs?.let(UiFormatters::eventDuration)
+                                        ?: "--"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    val playbackEnabled = state.isPlaying ||
+                        (
+                            !state.previewLoading &&
+                                (state.events.isNotEmpty() || state.previewEvents.isNotEmpty())
+                            )
+                    if (state.playheadMs == null) {
+                        Button(
+                            onClick = onTogglePlayback,
+                            enabled = playbackEnabled,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Text(
+                                "播放有声片段",
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = onTogglePlayback,
+                                enabled = playbackEnabled,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    if (state.isPlaying) {
+                                        Icons.Default.Pause
+                                    } else {
+                                        Icons.Default.PlayArrow
+                                    },
+                                    contentDescription = null,
+                                )
+                                Text(
+                                    if (state.isPlaying) "暂停" else "继续",
+                                    modifier = Modifier.padding(start = 6.dp),
+                                )
+                            }
+                            PlaybackSpeedControl(
+                                speed = state.playbackSpeed,
+                                onSpeedChange = onSetPlaybackSpeed,
+                                modifier = Modifier.width(104.dp),
+                            )
+                        }
                     }
                     Text(
                         "音量阈值：上下拖动黄色线",

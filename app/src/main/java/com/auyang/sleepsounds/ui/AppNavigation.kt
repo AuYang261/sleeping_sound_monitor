@@ -108,6 +108,7 @@ fun SleepSoundsApp(
                     onSetContinuousSoundGap = viewModel::setContinuousSoundGapMs,
                     onSeekPlayhead = viewModel::seekPlayhead,
                     onTogglePlayback = viewModel::togglePlayback,
+                    onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
                     onPlayEvent = viewModel::playEvent,
                     onExport = viewModel::exportEvent,
                     onSetLabel = viewModel::setEventLabel,
@@ -145,6 +146,7 @@ fun SleepSoundsApp(
                     onSetThreshold = viewModel::setThresholdLevel,
                     onSeekPlayhead = viewModel::seekPlayhead,
                     onTogglePlayback = viewModel::togglePlayback,
+                    onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
                 )
             }
         }

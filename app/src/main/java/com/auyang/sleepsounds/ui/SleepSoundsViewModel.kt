@@ -61,6 +61,7 @@ data class SleepUiState(
     val previewLoading: Boolean = false,
     val isPlaying: Boolean = false,
     val playheadMs: Long? = null,
+    val playbackSpeed: Float = 1f,
     val auditionActive: Boolean = false,
     val message: String? = null,
 )
@@ -303,6 +304,11 @@ class SleepSoundsViewModel(
         val clamped = sessionTimeMs.coerceIn(0, duration)
         mutableState.update { it.copy(playheadMs = clamped) }
         playback.seekToSessionTime(clamped)
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = playback.setPlaybackSpeed(speed)
+        mutableState.update { it.copy(playbackSpeed = clamped) }
     }
 
     fun playEvent(eventId: Long) {

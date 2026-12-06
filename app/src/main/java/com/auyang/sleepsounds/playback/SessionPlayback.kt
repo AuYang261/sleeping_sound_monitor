@@ -29,6 +29,7 @@ class SessionPlayback(
     private var activeChunks: List<AudioChunkEntity> = emptyList()
     private var activeSegments: List<PlaybackSegment> = emptyList()
     private var progressJob: Job? = null
+    private var playbackSpeed = 1f
 
     init {
         player.addListener(
@@ -68,6 +69,7 @@ class SessionPlayback(
         }
         if (items.isEmpty()) return 0
         player.setMediaItems(items)
+        player.setPlaybackSpeed(playbackSpeed)
         player.prepare()
         player.play()
         return items.size
@@ -80,6 +82,13 @@ class SessionPlayback(
 
     fun pause() {
         player.pause()
+    }
+
+    fun setPlaybackSpeed(speed: Float): Float {
+        val clamped = PlaybackSpeed.clamp(speed)
+        playbackSpeed = clamped
+        player.setPlaybackSpeed(clamped)
+        return clamped
     }
 
     fun resume(): Boolean {

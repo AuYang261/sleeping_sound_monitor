@@ -1,5 +1,9 @@
 package com.auyang.sleepsounds.ui
 
+import com.auyang.sleepsounds.audio.SoundEvent
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object UiFormatters {
@@ -14,6 +18,25 @@ object UiFormatters {
     fun playbackPosition(playheadMs: Long?, totalDurationMs: Long): String {
         if (playheadMs == null) return "--:--:--"
         return duration(playheadMs.coerceIn(0, totalDurationMs.coerceAtLeast(0)))
+    }
+
+    fun absolutePlaybackTime(
+        startedAtEpochMs: Long,
+        playheadMs: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): String = DateTimeFormatter
+        .ofPattern("M月d日 HH:mm:ss", Locale.CHINA)
+        .withZone(zoneId)
+        .format(Instant.ofEpochMilli(startedAtEpochMs + playheadMs.coerceAtLeast(0)))
+
+    fun currentEventDurationMs(
+        playheadMs: Long?,
+        events: List<SoundEvent>,
+    ): Long? {
+        val current = playheadMs ?: return null
+        return events
+            .firstOrNull { event -> current in event.startMs..event.endMs }
+            ?.let { event -> (event.endMs - event.startMs).coerceAtLeast(0) }
     }
 
     fun storage(bytes: Long): String {
