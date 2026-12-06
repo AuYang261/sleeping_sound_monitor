@@ -216,13 +216,6 @@ fun SessionScreen(
                             )
                         }
                     }
-                    Text(
-                        "当前播放 ${UiFormatters.playbackPosition(state.playheadMs, session.totalDurationMs)}",
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    )
                     val playbackEnabled = state.isPlaying ||
                         (
                             !state.previewLoading &&
