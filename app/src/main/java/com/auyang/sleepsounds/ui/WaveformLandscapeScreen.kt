@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
 
 @Composable
@@ -36,15 +35,6 @@ fun WaveformLandscapeScreen(
     onSetPlaybackSpeed: (Float) -> Unit,
 ) {
     val session = state.selectedSession
-    val playbackEvents = if (state.previewEventCount != null || state.settingsDirty) {
-        state.previewEvents
-    } else {
-        state.events.map { event -> SoundEvent(event.startMs, event.endMs, event.peakDbfs) }
-    }
-    val currentEventDurationMs = UiFormatters.currentEventDurationMs(
-        playheadMs = state.playheadMs,
-        events = playbackEvents,
-    )
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -77,6 +67,14 @@ fun WaveformLandscapeScreen(
                         onSetThreshold(ThresholdScale.fromDbfs(dbfs))
                     },
                     playheadMs = state.playheadMs,
+                    absolutePlayheadText = state.playheadMs?.let { playheadMs ->
+                        session?.let {
+                            UiFormatters.absolutePlaybackTime(
+                                startedAtEpochMs = it.startedAtEpochMs,
+                                playheadMs = playheadMs,
+                            )
+                        }
+                    },
                     isPlaying = state.isPlaying,
                     onPlayheadSeek = onSeekPlayhead,
                     modifier = Modifier.fillMaxSize(),
@@ -110,38 +108,14 @@ fun WaveformLandscapeScreen(
                         modifier = Modifier.size(22.dp),
                     )
                 }
-                Column(modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(
-                        buildString {
-                            append(
-                                UiFormatters.playbackPosition(
-                                    state.playheadMs,
-                                    session?.totalDurationMs ?: 0,
-                                ),
-                            )
-                            val playheadMs = state.playheadMs
-                            if (playheadMs != null && session != null) {
-                                append(" · ")
-                                append(
-                                    UiFormatters.absolutePlaybackTime(
-                                        startedAtEpochMs = session.startedAtEpochMs,
-                                        playheadMs = playheadMs,
-                                    ),
-                                )
-                            }
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    if (state.playheadMs != null) {
-                        Text(
-                            "当前片段 " +
-                                (currentEventDurationMs?.let(UiFormatters::eventDuration)
-                                    ?: "--"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                Text(
+                    UiFormatters.playbackPosition(
+                        state.playheadMs,
+                        session?.totalDurationMs ?: 0,
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 10.dp),
+                )
                 if (state.playheadMs != null) {
                     PlaybackSpeedControl(
                         speed = state.playbackSpeed,

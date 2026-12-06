@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
@@ -73,10 +74,7 @@ fun SessionScreen(
     } else {
         state.events.map { event -> SoundEvent(event.startMs, event.endMs, event.peakDbfs) }
     }
-    val currentEventDurationMs = UiFormatters.currentEventDurationMs(
-        playheadMs = state.playheadMs,
-        events = playbackEvents,
-    )
+    val totalEventDurationMs = UiFormatters.totalEventDurationMs(playbackEvents)
     val context = LocalContext.current
     val sessionBytes = remember(state.chunks, session?.id) {
         session?.let { selected ->
@@ -145,16 +143,34 @@ fun SessionScreen(
         item {
             Card {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            UiFormatters.storage(sessionBytes),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            UiFormatters.duration(session.totalDurationMs),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            session.state.displayName(),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                     Text(
-                        UiFormatters.storage(sessionBytes),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        "${UiFormatters.duration(session.totalDurationMs)} · " +
-                            "${state.events.size} 个有声片段 · ${session.state.displayName()}",
+                        "${playbackEvents.size} 个有声片段" +
+                            "（共 ${UiFormatters.duration(totalEventDurationMs)}）",
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -188,40 +204,25 @@ fun SessionScreen(
                                     onSetThreshold(ThresholdScale.fromDbfs(dbfs))
                                 },
                                 playheadMs = state.playheadMs,
+                                absolutePlayheadText = state.playheadMs?.let { playheadMs ->
+                                    UiFormatters.absolutePlaybackTime(
+                                        startedAtEpochMs = session.startedAtEpochMs,
+                                        playheadMs = playheadMs,
+                                    )
+                                },
                                 isPlaying = state.isPlaying,
                                 onPlayheadSeek = onSeekPlayhead,
                                 height = 250.dp,
                             )
                         }
                     }
-                    Column(
+                    Text(
+                        "当前播放 ${UiFormatters.playbackPosition(state.playheadMs, session.totalDurationMs)}",
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            "当前播放 ${UiFormatters.playbackPosition(state.playheadMs, session.totalDurationMs)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        state.playheadMs?.let { playheadMs ->
-                            Text(
-                                "绝对时间 " + UiFormatters.absolutePlaybackTime(
-                                    startedAtEpochMs = session.startedAtEpochMs,
-                                    playheadMs = playheadMs,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                "当前片段总时长 " +
-                                    (currentEventDurationMs?.let(UiFormatters::eventDuration)
-                                        ?: "--"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    )
                     val playbackEnabled = state.isPlaying ||
                         (
                             !state.previewLoading &&

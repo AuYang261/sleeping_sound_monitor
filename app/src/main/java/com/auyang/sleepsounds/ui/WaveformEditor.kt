@@ -50,6 +50,7 @@ fun WaveformEditor(
     thresholdDbfs: Float,
     onThresholdDbfsChange: (Float) -> Unit,
     playheadMs: Long? = null,
+    absolutePlayheadText: String? = null,
     isPlaying: Boolean = false,
     onPlayheadSeek: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -182,6 +183,35 @@ fun WaveformEditor(
                         center = Offset(x, 6f),
                     )
                 }
+            }
+
+            absolutePlayheadText?.let { label ->
+                val playhead = displayedPlayheadMs ?: return@let
+                if (playhead !in viewport.startMs..viewport.endMs) return@let
+                val x = timeToX(playhead, viewport, size.width)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = playheadColor.toArgb()
+                    textSize = labelTextSize
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                }
+                val textWidth = paint.measureText(label)
+                val horizontalPadding = 6f
+                val labelWidth = textWidth + horizontalPadding * 2
+                val labelHeight = labelTextSize + 8f
+                val left = PlayheadLabelLayout.leftFor(x, labelWidth, size.width)
+                val top = size.height - labelHeight - 18f
+                drawRoundRect(
+                    color = Color(0xE6FFFFFF),
+                    topLeft = Offset(left, top),
+                    size = Size(labelWidth, labelHeight),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f),
+                )
+                drawContext.canvas.nativeCanvas.drawText(
+                    label,
+                    left + horizontalPadding,
+                    top + labelTextSize + 1f,
+                    paint,
+                )
             }
 
             val lineY = waveformAxis.dbfsToY(latestThreshold, size.height)

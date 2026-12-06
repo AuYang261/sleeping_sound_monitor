@@ -29,15 +29,8 @@ object UiFormatters {
         .withZone(zoneId)
         .format(Instant.ofEpochMilli(startedAtEpochMs + playheadMs.coerceAtLeast(0)))
 
-    fun currentEventDurationMs(
-        playheadMs: Long?,
-        events: List<SoundEvent>,
-    ): Long? {
-        val current = playheadMs ?: return null
-        return events
-            .firstOrNull { event -> current in event.startMs..event.endMs }
-            ?.let { event -> (event.endMs - event.startMs).coerceAtLeast(0) }
-    }
+    fun totalEventDurationMs(events: List<SoundEvent>): Long =
+        events.sumOf { event -> (event.endMs - event.startMs).coerceAtLeast(0) }
 
     fun storage(bytes: Long): String {
         if (bytes <= 0) return "0 B"

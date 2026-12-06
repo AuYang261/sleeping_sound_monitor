@@ -3,7 +3,6 @@ package com.auyang.sleepsounds.ui
 import com.auyang.sleepsounds.audio.SoundEvent
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class UiFormattersTest {
@@ -57,13 +56,12 @@ class UiFormattersTest {
     }
 
     @Test
-    fun `current event duration uses the event containing the playhead`() {
+    fun `total event duration sums all audible events`() {
         val events = listOf(
             SoundEvent(startMs = 3_000, endMs = 9_000, peakDbfs = -20f),
             SoundEvent(startMs = 12_000, endMs = 18_000, peakDbfs = -18f),
         )
 
-        assertEquals(6_000L, UiFormatters.currentEventDurationMs(6_000, events))
-        assertNull(UiFormatters.currentEventDurationMs(10_000, events))
+        assertEquals(12_000L, UiFormatters.totalEventDurationMs(events))
     }
 }
