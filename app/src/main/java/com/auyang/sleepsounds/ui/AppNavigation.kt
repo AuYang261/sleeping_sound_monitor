@@ -109,9 +109,6 @@ fun SleepSoundsApp(
                     onSeekPlayhead = viewModel::seekPlayhead,
                     onTogglePlayback = viewModel::togglePlayback,
                     onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
-                    onPlayEvent = viewModel::playEvent,
-                    onExport = viewModel::exportEvent,
-                    onSetLabel = viewModel::setEventLabel,
                     onDelete = {
                         viewModel.deleteSelectedSession {
                             navController.popBackStack(Routes.HOME, inclusive = false)

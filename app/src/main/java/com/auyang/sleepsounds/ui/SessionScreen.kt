@@ -1,9 +1,5 @@
 package com.auyang.sleepsounds.ui
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,24 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,15 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
-import com.auyang.sleepsounds.data.SessionState
-import com.auyang.sleepsounds.data.SoundEventEntity
-import com.auyang.sleepsounds.data.SoundLabel
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -65,9 +50,6 @@ fun SessionScreen(
     onSeekPlayhead: (Long) -> Unit,
     onTogglePlayback: () -> Unit,
     onSetPlaybackSpeed: (Float) -> Unit,
-    onPlayEvent: (Long) -> Unit,
-    onExport: (Long, Uri) -> Unit,
-    onSetLabel: (Long, SoundLabel) -> Unit,
     onDelete: () -> Unit,
     onOpenLandscape: () -> Unit,
 ) {
@@ -93,14 +75,6 @@ fun SessionScreen(
         } ?: 0L
     }
     var confirmDelete by remember { mutableStateOf(false) }
-    var pendingExportEventId by remember { mutableStateOf<Long?>(null) }
-    val createDocument = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("audio/mp4"),
-    ) { uri ->
-        val eventId = pendingExportEventId
-        if (uri != null && eventId != null) onExport(eventId, uri)
-        pendingExportEventId = null
-    }
 
     LazyColumn(
         modifier = Modifier
@@ -314,50 +288,6 @@ fun SessionScreen(
             }
         }
 
-        item {
-            Text("有声片段", style = MaterialTheme.typography.titleLarge)
-        }
-
-        if (state.events.isEmpty()) {
-            item {
-                Text(
-                    if (session.state == SessionState.READY) {
-                        "当前阈值下没有检测到声音，可以降低阈值后重新分析。"
-                    } else {
-                        "分析完成后，有声音的片段会显示在这里。"
-                    },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
-            }
-        } else {
-            items(
-                items = state.events,
-                key = { event -> event.id },
-                contentType = { "event" },
-            ) { event ->
-                val playEvent = remember(event.id, onPlayEvent) {
-                    { onPlayEvent(event.id) }
-                }
-                val exportEvent = remember(event.id, createDocument) {
-                    {
-                        pendingExportEventId = event.id
-                        createDocument.launch(
-                            "夜声-${UiFormatters.duration(event.startMs).replace(':', '-')}.m4a",
-                        )
-                    }
-                }
-                val setEventLabel = remember(event.id, onSetLabel) {
-                    { label: SoundLabel -> onSetLabel(event.id, label) }
-                }
-                EventCard(
-                    event = event,
-                    onPlay = playEvent,
-                    onExport = exportEvent,
-                    onSetLabel = setEventLabel,
-                )
-            }
-        }
         item { Spacer(Modifier.height(24.dp)) }
     }
 
@@ -385,124 +315,3 @@ fun SessionScreen(
     }
 }
 
-@Composable
-private fun EventCard(
-    event: SoundEventEntity,
-    onPlay: () -> Unit,
-    onExport: () -> Unit,
-    onSetLabel: (SoundLabel) -> Unit,
-) {
-    var labelMenuExpanded by remember(event.id) { mutableStateOf(false) }
-    val startTime = remember(event.startMs) {
-        UiFormatters.duration(event.startMs)
-    }
-    val eventDuration = remember(event.startMs, event.endMs) {
-        UiFormatters.eventDuration(event.endMs - event.startMs)
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                buildString {
-                    append(startTime)
-                    append(" · ")
-                    append(eventDuration)
-                    append(" · 峰值 ")
-                    append(event.peakDbfs.toInt())
-                    append(" dBFS")
-                    event.userLabel?.let { label ->
-                        append(" · ")
-                        append(label.displayName())
-                    }
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Row {
-                IconButton(
-                    onClick = onPlay,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = "播放片段",
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onExport,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        Icons.Default.FileDownload,
-                        contentDescription = "导出片段",
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Box {
-                    IconButton(
-                        onClick = { labelMenuExpanded = true },
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = "标记片段",
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = labelMenuExpanded,
-                        onDismissRequest = { labelMenuExpanded = false },
-                    ) {
-                        LabelMenuItem("打呼噜", SoundLabel.SNORE, event.userLabel) {
-                            labelMenuExpanded = false
-                            onSetLabel(it)
-                        }
-                        LabelMenuItem("说梦话", SoundLabel.SLEEP_TALK, event.userLabel) {
-                            labelMenuExpanded = false
-                            onSetLabel(it)
-                        }
-                        LabelMenuItem("其他", SoundLabel.OTHER, event.userLabel) {
-                            labelMenuExpanded = false
-                            onSetLabel(it)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LabelMenuItem(
-    text: String,
-    label: SoundLabel,
-    selectedLabel: SoundLabel?,
-    onSetLabel: (SoundLabel) -> Unit,
-) {
-    DropdownMenuItem(
-        text = {
-            Text(
-                if (selectedLabel == label) "✓ $text" else text,
-            )
-        },
-        onClick = { onSetLabel(label) },
-    )
-}
-
-private fun SoundLabel.displayName(): String = when (this) {
-    SoundLabel.SNORE -> "打呼噜"
-    SoundLabel.SLEEP_TALK -> "说梦话"
-    SoundLabel.OTHER -> "其他"
-}
