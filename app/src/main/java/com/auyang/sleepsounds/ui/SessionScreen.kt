@@ -3,6 +3,7 @@ package com.auyang.sleepsounds.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,21 +13,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -387,69 +392,117 @@ private fun EventCard(
     onExport: () -> Unit,
     onSetLabel: (SoundLabel) -> Unit,
 ) {
+    var labelMenuExpanded by remember(event.id) { mutableStateOf(false) }
     val startTime = remember(event.startMs) {
         UiFormatters.duration(event.startMs)
     }
     val eventDuration = remember(event.startMs, event.endMs) {
         UiFormatters.eventDuration(event.endMs - event.startMs)
     }
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        startTime,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        "持续 $eventDuration · " +
-                            "峰值 ${event.peakDbfs.toInt()} dBFS",
-                        style = MaterialTheme.typography.bodySmall,
+            Text(
+                buildString {
+                    append(startTime)
+                    append(" · ")
+                    append(eventDuration)
+                    append(" · 峰值 ")
+                    append(event.peakDbfs.toInt())
+                    append(" dBFS")
+                    event.userLabel?.let { label ->
+                        append(" · ")
+                        append(label.displayName())
+                    }
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Row {
+                IconButton(
+                    onClick = onPlay,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = "播放片段",
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-                Row {
-                    IconButton(onClick = onPlay) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = "播放片段")
+                IconButton(
+                    onClick = onExport,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        Icons.Default.FileDownload,
+                        contentDescription = "导出片段",
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Box {
+                    IconButton(
+                        onClick = { labelMenuExpanded = true },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = "标记片段",
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
-                    IconButton(onClick = onExport) {
-                        Icon(Icons.Default.FileDownload, contentDescription = "导出片段")
+                    DropdownMenu(
+                        expanded = labelMenuExpanded,
+                        onDismissRequest = { labelMenuExpanded = false },
+                    ) {
+                        LabelMenuItem("打呼噜", SoundLabel.SNORE, event.userLabel) {
+                            labelMenuExpanded = false
+                            onSetLabel(it)
+                        }
+                        LabelMenuItem("说梦话", SoundLabel.SLEEP_TALK, event.userLabel) {
+                            labelMenuExpanded = false
+                            onSetLabel(it)
+                        }
+                        LabelMenuItem("其他", SoundLabel.OTHER, event.userLabel) {
+                            labelMenuExpanded = false
+                            onSetLabel(it)
+                        }
                     }
                 }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LabelChip("打呼噜", SoundLabel.SNORE, event.userLabel, onSetLabel)
-                LabelChip("说梦话", SoundLabel.SLEEP_TALK, event.userLabel, onSetLabel)
-                LabelChip("其他", SoundLabel.OTHER, event.userLabel, onSetLabel)
             }
         }
     }
 }
 
 @Composable
-private fun LabelChip(
+private fun LabelMenuItem(
     text: String,
     label: SoundLabel,
     selectedLabel: SoundLabel?,
     onSetLabel: (SoundLabel) -> Unit,
 ) {
-    FilterChip(
-        selected = selectedLabel == label,
+    DropdownMenuItem(
+        text = {
+            Text(
+                if (selectedLabel == label) "✓ $text" else text,
+            )
+        },
         onClick = { onSetLabel(label) },
-        label = { Text(text) },
     )
+}
+
+private fun SoundLabel.displayName(): String = when (this) {
+    SoundLabel.SNORE -> "打呼噜"
+    SoundLabel.SLEEP_TALK -> "说梦话"
+    SoundLabel.OTHER -> "其他"
 }
