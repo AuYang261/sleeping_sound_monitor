@@ -25,9 +25,15 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun SessionListItem(
     session: SleepSessionEntity,
+    analysisProgress: Int? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val visibleGapSummary = SessionGapSummary.visibleText(session.gapSummary)
+    val visibleState = SessionGapSummary.effectiveState(
+        state = session.state,
+        gapSummary = session.gapSummary,
+    )
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -47,23 +53,35 @@ fun SessionListItem(
                 )
                 Text(
                     text = "${UiFormatters.duration(session.totalDurationMs)} · " +
-                        session.state.displayName(),
+                        visibleState.displayName(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (session.gapSummary.isNotBlank()) {
+                if (visibleGapSummary.isNotBlank()) {
                     Text(
-                        text = session.gapSummary,
+                        text = visibleGapSummary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         maxLines = 2,
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "打开会话",
-            )
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (analysisProgress != null) {
+                    Text(
+                        text = "$analysisProgress%",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "打开会话",
+                )
+            }
         }
     }
 }

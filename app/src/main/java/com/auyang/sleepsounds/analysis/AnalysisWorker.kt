@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -59,6 +60,12 @@ class AnalysisWorker(
     ) {
         repository.updateAnalysisError(sessionId, null)
         repository.updateSessionState(sessionId, SessionState.ANALYZING)
+        setProgress(
+            workDataOf(
+                KEY_SESSION_ID to sessionId,
+                KEY_PERCENT to 0,
+            ),
+        )
         val session = repository.getSession(sessionId)
             ?: error("录音会话不存在")
         val chunks = repository.getChunks(sessionId)
@@ -78,11 +85,16 @@ class AnalysisWorker(
                 }
             }
             frames.addAll(chunkFrames)
+            val progress = AnalysisProgress.percent(
+                completedChunks = position + 1,
+                totalChunks = chunks.size,
+            )
             setProgress(
                 workDataOf(
                     KEY_SESSION_ID to sessionId,
                     KEY_CHUNK to position + 1,
                     KEY_TOTAL_CHUNKS to chunks.size,
+                    KEY_PERCENT to progress,
                 ),
             )
         }
@@ -98,6 +110,12 @@ class AnalysisWorker(
             analysisVersion = (System.currentTimeMillis() / 1_000L).toInt(),
         )
         repository.updateAnalysisError(sessionId, null)
+        setProgress(
+            workDataOf(
+                KEY_SESSION_ID to sessionId,
+                KEY_PERCENT to 100,
+            ),
+        )
         repository.updateSessionState(sessionId, SessionState.READY)
     }
 
@@ -107,7 +125,16 @@ class AnalysisWorker(
         private const val KEY_SESSION_ID = "sessionId"
         private const val KEY_CHUNK = "chunk"
         private const val KEY_TOTAL_CHUNKS = "totalChunks"
+        private const val KEY_PERCENT = "percent"
         private const val KEY_ERROR = "error"
+
+        fun uniqueWorkName(sessionId: Long): String = "sleep-analysis-$sessionId"
+
+        fun sessionId(workInfo: WorkInfo): Long? =
+            workInfo.progress.getLong(KEY_SESSION_ID, -1).takeIf { it > 0 }
+
+        fun progressPercent(workInfo: WorkInfo): Int? =
+            workInfo.progress.getInt(KEY_PERCENT, -1).takeIf { it in 0..100 }
 
         fun enqueue(context: Context, sessionId: Long) {
             val request = OneTimeWorkRequestBuilder<AnalysisWorker>()
@@ -115,7 +142,7 @@ class AnalysisWorker(
                 .addTag(REANALYZE)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                "sleep-analysis-$sessionId",
+                uniqueWorkName(sessionId),
                 ExistingWorkPolicy.REPLACE,
                 request,
             )

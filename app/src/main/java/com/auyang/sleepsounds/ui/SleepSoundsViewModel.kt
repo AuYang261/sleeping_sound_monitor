@@ -13,6 +13,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.auyang.sleepsounds.SleepSoundsApplication
 import com.auyang.sleepsounds.analysis.AnalysisWorker
 import com.auyang.sleepsounds.audio.AmplitudeEnvelopeStore
@@ -62,6 +64,7 @@ data class SleepUiState(
     val isPlaying: Boolean = false,
     val playheadMs: Long? = null,
     val playbackSpeed: Float = 1f,
+    val analysisProgressBySession: Map<Long, Int> = emptyMap(),
     val auditionActive: Boolean = false,
     val message: String? = null,
 )
@@ -108,6 +111,27 @@ class SleepSoundsViewModel(
             recorder.state.collect { recorderState ->
                 mutableState.update { it.copy(recorder = recorderState) }
             }
+        }
+        viewModelScope.launch {
+            WorkManager.getInstance(app)
+                .getWorkInfosByTagFlow(AnalysisWorker.REANALYZE)
+                .collect { workInfos ->
+                    val activeProgress = workInfos
+                        .filter { info ->
+                            info.state == WorkInfo.State.ENQUEUED ||
+                                info.state == WorkInfo.State.RUNNING
+                        }
+                        .mapNotNull { info ->
+                            AnalysisWorker.sessionId(info)?.let { id ->
+                                id to (AnalysisWorker.progressPercent(info) ?: 0)
+                            }
+                        }
+                        .groupBy({ it.first }, { it.second })
+                        .mapValues { (_, values) -> values.maxOrNull() ?: 0 }
+                    mutableState.update {
+                        it.copy(analysisProgressBySession = activeProgress)
+                    }
+                }
         }
     }
 

@@ -136,9 +136,9 @@ class SleepRecorderService : Service() {
             chunkIndex = (lastChunk?.chunkIndex ?: -1) + 1
             chunkStartMs = lastChunk?.let { it.startMs + it.durationMs } ?: 0L
 
-            if (!requestAudioFocus()) {
-                gaps += "无法获取音频焦点"
-            }
+            // Audio focus can be temporarily unavailable during alarms while
+            // microphone recording remains usable.
+            requestAudioFocus()
             acquireWakeLock()
             startChunk()
             startTicker()
@@ -366,7 +366,6 @@ class SleepRecorderService : Service() {
                     serviceScope.launch {
                         recorderMutex.withLock {
                             finishAndAdvanceChunkLocked()
-                            recordGap("音频焦点被其他应用占用")
                         }
                     }
                 } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {

@@ -176,6 +176,7 @@ fun HomeScreen(
             items(state.sessions, key = { it.id }) { session ->
                 SessionListItem(
                     session = session,
+                    analysisProgress = state.analysisProgressBySession[session.id],
                     onClick = { onOpenSession(session.id) },
                 )
             }
