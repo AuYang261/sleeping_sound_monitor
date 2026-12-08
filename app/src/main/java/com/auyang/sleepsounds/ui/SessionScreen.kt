@@ -3,7 +3,6 @@ package com.auyang.sleepsounds.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -328,17 +326,30 @@ fun SessionScreen(
                 )
             }
         } else {
-            items(state.events, key = { it.id }) { event ->
-                EventCard(
-                    event = event,
-                    onPlay = { onPlayEvent(event.id) },
-                    onExport = {
+            items(
+                items = state.events,
+                key = { event -> event.id },
+                contentType = { "event" },
+            ) { event ->
+                val playEvent = remember(event.id, onPlayEvent) {
+                    { onPlayEvent(event.id) }
+                }
+                val exportEvent = remember(event.id, createDocument) {
+                    {
                         pendingExportEventId = event.id
                         createDocument.launch(
                             "夜声-${UiFormatters.duration(event.startMs).replace(':', '-')}.m4a",
                         )
-                    },
-                    onSetLabel = { onSetLabel(event.id, it) },
+                    }
+                }
+                val setEventLabel = remember(event.id, onSetLabel) {
+                    { label: SoundLabel -> onSetLabel(event.id, label) }
+                }
+                EventCard(
+                    event = event,
+                    onPlay = playEvent,
+                    onExport = exportEvent,
+                    onSetLabel = setEventLabel,
                 )
             }
         }
@@ -376,14 +387,21 @@ private fun EventCard(
     onExport: () -> Unit,
     onSetLabel: (SoundLabel) -> Unit,
 ) {
+    val startTime = remember(event.startMs) {
+        UiFormatters.duration(event.startMs)
+    }
+    val eventDuration = remember(event.startMs, event.endMs) {
+        UiFormatters.eventDuration(event.endMs - event.startMs)
+    }
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -392,11 +410,11 @@ private fun EventCard(
             ) {
                 Column {
                     Text(
-                        UiFormatters.duration(event.startMs),
+                        startTime,
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "持续 ${UiFormatters.eventDuration(event.endMs - event.startMs)} · " +
+                        "持续 $eventDuration · " +
                             "峰值 ${event.peakDbfs.toInt()} dBFS",
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -411,9 +429,7 @@ private fun EventCard(
                 }
             }
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 LabelChip("打呼噜", SoundLabel.SNORE, event.userLabel, onSetLabel)
