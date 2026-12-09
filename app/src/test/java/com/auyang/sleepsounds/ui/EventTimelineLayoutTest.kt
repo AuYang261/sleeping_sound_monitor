@@ -41,28 +41,6 @@ class EventTimelineLayoutTest {
     }
 
     @Test
-    fun `300 millisecond smoothing removes isolated spikes but keeps sustained peaks`() {
-        val isolated = FloatArray(30) { -50f }.apply { this[15] = -10f }
-        val sustained = FloatArray(30) { -70f }.apply {
-            for (index in 10..20) this[index] = -10f
-        }
-
-        val isolatedSmoothed = EventTimelineLayout.smoothForDisplay(
-            levelsDbfs = isolated,
-            columnDurationMs = 30.0,
-        )[15]
-        assertEquals(-50f, isolatedSmoothed, 0f)
-        assertEquals(
-            -10f,
-            EventTimelineLayout.smoothForDisplay(
-                levelsDbfs = sustained,
-                columnDurationMs = 30.0,
-            )[15],
-            0f,
-        )
-    }
-
-    @Test
     fun `audio curve is independent of threshold-driven event ranges`() {
         val waveform = WaveformData(
             timesMs = LongArray(10) { index -> index * 100L },

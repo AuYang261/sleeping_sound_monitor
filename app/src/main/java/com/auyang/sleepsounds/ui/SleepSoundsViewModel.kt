@@ -22,6 +22,7 @@ import com.auyang.sleepsounds.audio.DetectionConfig
 import com.auyang.sleepsounds.audio.EventDetector
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
+import com.auyang.sleepsounds.audio.WaveformEnvelopeSmoother
 import com.auyang.sleepsounds.data.AudioChunkEntity
 import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SleepSessionEntity
@@ -440,7 +441,10 @@ class SleepSoundsViewModel(
             val count = withContext(Dispatchers.Default) {
                 runCatching {
                     val detector = EventDetector(
-                        DetectionConfig(mergeGapMs = continuousSoundGapMs),
+                        DetectionConfig(
+                            onsetFrames = 1,
+                            mergeGapMs = continuousSoundGapMs,
+                        ),
                     )
                     val thresholdDbfs = ThresholdScale.toDbfs(thresholdLevel)
                     mutableState.value.waveform
@@ -448,7 +452,7 @@ class SleepSoundsViewModel(
                         ?.let { waveform ->
                             detector.detect(
                                 timesMs = waveform.timesMs,
-                                levelsDbfs = waveform.levelsDbfs,
+                                levelsDbfs = waveform.smoothedLevelsDbfs,
                                 thresholdDbfs = thresholdDbfs,
                             )
                         }
@@ -463,7 +467,10 @@ class SleepSoundsViewModel(
                                     )
                                 }
                             }
-                            detector.detect(frames, thresholdDbfs)
+                            detector.detect(
+                                WaveformEnvelopeSmoother.smooth(frames),
+                                thresholdDbfs,
+                            )
                         }
                 }.getOrNull()
             }

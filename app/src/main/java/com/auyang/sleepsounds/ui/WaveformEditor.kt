@@ -147,17 +147,13 @@ fun WaveformEditor(
                     size = Size(width = (right - left).coerceAtLeast(1f), height = size.height),
                 )
             }
-            val rawCurve = EventTimelineLayout.curveFromAudio(
+            val displayCurve = EventTimelineLayout.curveFromAudio(
                 waveform = waveform,
                 viewport = viewport,
                 columns = columns,
             )
-            val smoothedCurve = EventTimelineLayout.smoothForDisplay(
-                levelsDbfs = rawCurve,
-                columnDurationMs = viewport.durationMs.toDouble() / columns,
-            )
             val curvePath = Path()
-            smoothedCurve.forEachIndexed { index, dbfs ->
+            displayCurve.forEachIndexed { index, dbfs ->
                 val x = size.width * index / (columns - 1).coerceAtLeast(1)
                 val y = waveformAxis.dbfsToY(dbfs, size.height)
                 if (index == 0) curvePath.moveTo(x, y) else curvePath.lineTo(x, y)

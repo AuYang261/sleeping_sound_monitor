@@ -1,5 +1,7 @@
 package com.auyang.sleepsounds.waveform
 
+import com.auyang.sleepsounds.audio.WaveformEnvelopeSmoother
+
 class WaveformData(
     val timesMs: LongArray,
     val levelsDbfs: FloatArray,
@@ -14,6 +16,9 @@ class WaveformData(
             }
         }
     }
+
+    val smoothedLevelsDbfs: FloatArray =
+        WaveformEnvelopeSmoother.smooth(timesMs, levelsDbfs)
 
     fun visibleIndexRange(startMs: Long, endMs: Long): IntRange {
         if (timesMs.isEmpty() || endMs < startMs) return IntRange.EMPTY

@@ -60,7 +60,7 @@ object EventTimelineLayout {
                         viewport.durationMs
                     ).coerceIn(0.0, 1.0)
                 val column = (fraction * (columns - 1)).roundToInt()
-                curve[column] = maxOf(curve[column], waveform.levelsDbfs[index])
+                curve[column] = maxOf(curve[column], waveform.smoothedLevelsDbfs[index])
                 hasSample[column] = true
                 index += stride
             }
@@ -75,35 +75,6 @@ object EventTimelineLayout {
             }
         }
         return curve
-    }
-
-    fun smoothForDisplay(
-        levelsDbfs: FloatArray,
-        columnDurationMs: Double,
-        windowMs: Long = 300,
-    ): FloatArray {
-        if (levelsDbfs.isEmpty() || columnDurationMs <= 0.0) return levelsDbfs
-        val radius = (windowMs / (2.0 * columnDurationMs)).roundToInt().coerceAtLeast(1)
-        return FloatArray(levelsDbfs.size) { index ->
-            var sum = 0.0
-            var count = 0
-            var minimum = Float.POSITIVE_INFINITY
-            var maximum = Float.NEGATIVE_INFINITY
-            for (candidate in (index - radius)..(index + radius)) {
-                if (candidate in levelsDbfs.indices) {
-                    val level = levelsDbfs[candidate]
-                    sum += level
-                    minimum = minOf(minimum, level)
-                    maximum = maxOf(maximum, level)
-                    count += 1
-                }
-            }
-            if (count <= 2) {
-                (sum / count).toFloat()
-            } else {
-                ((sum - minimum - maximum) / (count - 2)).toFloat()
-            }
-        }
     }
 
 }

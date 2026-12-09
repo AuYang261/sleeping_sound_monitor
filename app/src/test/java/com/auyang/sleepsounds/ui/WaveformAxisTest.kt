@@ -1,7 +1,9 @@
 package com.auyang.sleepsounds.ui
 
 import com.auyang.sleepsounds.waveform.WaveformData
+import com.auyang.sleepsounds.waveform.WaveformViewport
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WaveformAxisTest {
@@ -43,5 +45,23 @@ class WaveformAxisTest {
         val axis = WaveformAxis.fromWaveform(waveform)
 
         assertEquals(-55f, axis.maxDbfs, 0.001f)
+    }
+
+    @Test
+    fun `axis contains the same smoothed curve displayed by the waveform`() {
+        val waveform = WaveformData(
+            timesMs = LongArray(600) { index -> index * 30L },
+            levelsDbfs = FloatArray(600) { index ->
+                if (index % 200 < 60) -20f else -50f
+            },
+        )
+        val axis = WaveformAxis.fromWaveform(waveform)
+        val curve = EventTimelineLayout.curveFromAudio(
+            waveform = waveform,
+            viewport = WaveformViewport(0, 18_000),
+            columns = 300,
+        )
+
+        assertTrue(curve.all { it in axis.minDbfs..axis.maxDbfs })
     }
 }

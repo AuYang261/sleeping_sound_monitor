@@ -16,6 +16,7 @@ import com.auyang.sleepsounds.audio.EventDetector
 import com.auyang.sleepsounds.audio.LevelFrame
 import com.auyang.sleepsounds.audio.PcmLevelSource
 import com.auyang.sleepsounds.audio.ThresholdScale
+import com.auyang.sleepsounds.audio.WaveformEnvelopeSmoother
 import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SleepRepository
 import java.io.File
@@ -101,8 +102,11 @@ class AnalysisWorker(
 
         val thresholdDbfs = ThresholdScale.toDbfs(session.thresholdLevel)
         val events = EventDetector(
-            DetectionConfig(mergeGapMs = session.continuousSoundGapMs),
-        ).detect(frames, thresholdDbfs)
+            DetectionConfig(
+                onsetFrames = 1,
+                mergeGapMs = session.continuousSoundGapMs,
+            ),
+        ).detect(WaveformEnvelopeSmoother.smooth(frames), thresholdDbfs)
         repository.replaceEvents(
             sessionId = sessionId,
             events = events,
