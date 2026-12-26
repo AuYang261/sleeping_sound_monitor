@@ -187,11 +187,14 @@ class SleepDaoTest {
         db.sleepDao().insertChunk(chunk(id))
         db.openHelper.writableDatabase.apply {
             execSQL("DROP TABLE sleep_stages")
+            execSQL("DROP TABLE recording_tags")
             version = 3
         }
         db.close()
         val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_3_4).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
+            .allowMainThreadQueries()
+            .build()
         try {
             assertEquals(1, migrated.sleepDao().getChunks(id).size)
             assertEquals(emptyList<Long>(), migrated.sleepDao().overlappingRecords(0, 1000))

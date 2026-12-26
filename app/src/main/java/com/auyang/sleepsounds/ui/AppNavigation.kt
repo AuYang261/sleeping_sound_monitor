@@ -76,6 +76,8 @@ fun SleepSoundsApp(
                         navController.navigate("${Routes.SESSION}/$sessionId")
                     },
                     onToggleAudition = viewModel::startOrFinishAudition,
+                    onToggleTaggedFilter = viewModel::toggleTaggedFilter,
+                    onExportDay = viewModel::exportDay,
                     onLeave = viewModel::cancelAuditionForNavigation,
                 )
             }

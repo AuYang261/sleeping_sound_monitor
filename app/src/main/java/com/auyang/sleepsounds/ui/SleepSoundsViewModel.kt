@@ -30,6 +30,8 @@ import com.auyang.sleepsounds.data.SleepSessionEntity
 import com.auyang.sleepsounds.data.SoundEventEntity
 import com.auyang.sleepsounds.data.SoundLabel
 import com.auyang.sleepsounds.playback.ClipExporter
+import com.auyang.sleepsounds.playback.DayExportPlanner
+import com.auyang.sleepsounds.playback.DayExportWriter
 import com.auyang.sleepsounds.playback.SessionPlayback
 import com.auyang.sleepsounds.recording.RecorderUiState
 import com.auyang.sleepsounds.recording.StartResult
@@ -39,6 +41,7 @@ import com.auyang.sleepsounds.sleep.StageSpan
 import com.auyang.sleepsounds.sleep.relativeTo
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -95,6 +98,7 @@ class SleepSoundsViewModel(
         },
     )
     private val exporter = ClipExporter()
+    private val dayExporter = DayExportWriter(app)
     private val mutableState = MutableStateFlow(
         SleepUiState(recorder = recorder.currentState()),
     )
@@ -110,6 +114,7 @@ class SleepSoundsViewModel(
     private var auditionRecorder: MediaRecorder? = null
     private var auditionPlayer: MediaPlayer? = null
     private var auditionFile: File? = null
+    private var dayExportJob: Job? = null
 
     init {
         updatePermissions(app)
@@ -395,6 +400,35 @@ class SleepSoundsViewModel(
         mutableState.update { it.copy(onlyTaggedSessions = !it.onlyTaggedSessions) }
     }
 
+    fun exportDay(date: LocalDate, treeUri: Uri) {
+        if (dayExportJob?.isActive == true) {
+            showMessage("正在导出，请稍候")
+            return
+        }
+        val plans = DayExportPlanner.plansForDate(
+            sessions = mutableState.value.sessions,
+            date = date,
+        )
+        if (plans.isEmpty()) {
+            showMessage("${date} 没有录音")
+            return
+        }
+        dayExportJob = viewModelScope.launch {
+            try {
+                val result = dayExporter.export(treeUri, plans) { sessionId ->
+                    repository.sessionDirectory(sessionId) to repository.getChunks(sessionId)
+                }
+                val message = buildString {
+                    append("已导出 ${result.exportedCount} 个录音")
+                    if (result.failedCount > 0) append("，失败 ${result.failedCount} 个")
+                }
+                showMessage(message)
+            } catch (error: Exception) {
+                showMessage(error.message ?: "按天导出失败")
+            }
+        }
+    }
+
     fun togglePlayback() {
         val state = mutableState.value
         if (state.isPlaying) {
@@ -527,6 +561,7 @@ class SleepSoundsViewModel(
         }
         auditionPlayer?.release()
         auditionFile?.delete()
+        dayExportJob?.cancel()
         playback.release()
         super.onCleared()
     }

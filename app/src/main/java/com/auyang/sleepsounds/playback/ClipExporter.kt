@@ -15,6 +15,25 @@ import kotlinx.coroutines.withContext
 class ExportException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 class ClipExporter {
+    suspend fun exportSession(
+        sessionDir: File,
+        chunks: List<AudioChunkEntity>,
+        destinationFile: File,
+    ) {
+        val durationMs = DayExportPlanner.fullSessionDurationMs(chunks)
+        if (durationMs <= 0L) throw ExportException("录音没有可导出的音频")
+        export(
+            sessionDir = sessionDir,
+            chunks = chunks,
+            event = SoundEvent(
+                startMs = 0L,
+                endMs = durationMs,
+                peakDbfs = 0f,
+            ),
+            destinationFile = destinationFile,
+        )
+    }
+
     suspend fun export(
         sessionDir: File,
         chunks: List<AudioChunkEntity>,
