@@ -10,6 +10,24 @@ import com.auyang.sleepsounds.sleep.StageSpan
 
 @Dao
 interface SleepDao {
+    @Query("SELECT * FROM recording_tags WHERE sessionId = :sessionId ORDER BY timeMs, id")
+    fun observeTags(sessionId: Long): Flow<List<RecordingTagEntity>>
+
+    @Query("SELECT * FROM recording_tags WHERE sessionId = :sessionId ORDER BY timeMs, id")
+    suspend fun getTags(sessionId: Long): List<RecordingTagEntity>
+
+    @Query("SELECT DISTINCT sessionId FROM recording_tags")
+    fun observeTaggedSessionIds(): Flow<List<Long>>
+
+    @Insert
+    suspend fun insertTag(tag: RecordingTagEntity): Long
+
+    @Query("UPDATE recording_tags SET name = :name WHERE id = :tagId")
+    suspend fun renameTag(tagId: Long, name: String)
+
+    @Query("DELETE FROM recording_tags WHERE id = :tagId")
+    suspend fun deleteTag(tagId: Long)
+
     @Query("""
         SELECT * FROM sleep_stages WHERE recordMs IN (
             SELECT s.recordMs FROM sleep_stages s JOIN sleep_sessions a

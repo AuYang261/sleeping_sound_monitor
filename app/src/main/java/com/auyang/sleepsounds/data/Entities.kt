@@ -83,6 +83,27 @@ data class SoundEventEntity(
     val userLabel: SoundLabel? = null,
 )
 
+@Entity(
+    tableName = "recording_tags",
+    foreignKeys = [
+        ForeignKey(
+            entity = SleepSessionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sessionId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("sessionId")],
+)
+data class RecordingTagEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val sessionId: Long,
+    val timeMs: Long,
+    val name: String,
+    val createdAtEpochMs: Long,
+)
+
 class SleepTypeConverters {
     @TypeConverter
     fun sessionStateToString(value: SessionState): String = value.name

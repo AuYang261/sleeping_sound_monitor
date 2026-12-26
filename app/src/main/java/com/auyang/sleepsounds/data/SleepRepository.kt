@@ -20,6 +20,24 @@ class SleepRepository(
 
     fun observeStages(sessionId: Long) = dao.observeStages(sessionId)
 
+    fun observeTags(sessionId: Long) = dao.observeTags(sessionId)
+
+    fun observeTaggedSessionIds() = dao.observeTaggedSessionIds()
+
+    suspend fun addTag(sessionId: Long, timeMs: Long, name: String, createdAtEpochMs: Long): Long =
+        dao.insertTag(
+            RecordingTagEntity(
+                sessionId = sessionId,
+                timeMs = timeMs,
+                name = name,
+                createdAtEpochMs = createdAtEpochMs,
+            ),
+        )
+
+    suspend fun renameTag(tagId: Long, name: String) = dao.renameTag(tagId, name)
+
+    suspend fun deleteTag(tagId: Long) = dao.deleteTag(tagId)
+
     suspend fun saveStages(sessionId: Long, spans: List<StageSpan>, replace: Long?) =
         dao.saveStages(sessionId, spans, replace)
 

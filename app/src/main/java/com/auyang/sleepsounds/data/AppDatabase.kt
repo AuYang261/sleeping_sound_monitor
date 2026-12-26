@@ -15,8 +15,9 @@ import com.auyang.sleepsounds.sleep.StageSpan
         AudioChunkEntity::class,
         SoundEventEntity::class,
         StageSpan::class,
+        RecordingTagEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(SleepTypeConverters::class)
@@ -28,7 +29,24 @@ abstract class AppDatabase : RoomDatabase() {
             context,
             AppDatabase::class.java,
             "sleep_sounds.db",
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE recording_tags (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "sessionId INTEGER NOT NULL, " +
+                        "timeMs INTEGER NOT NULL, " +
+                        "name TEXT NOT NULL, " +
+                        "createdAtEpochMs INTEGER NOT NULL, " +
+                        "FOREIGN KEY(sessionId) REFERENCES sleep_sessions(id) ON DELETE CASCADE)",
+                )
+                database.execSQL(
+                    "CREATE INDEX index_recording_tags_sessionId ON recording_tags(sessionId)",
+                )
+            }
+        }
 
         internal val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(database: SupportSQLiteDatabase) {

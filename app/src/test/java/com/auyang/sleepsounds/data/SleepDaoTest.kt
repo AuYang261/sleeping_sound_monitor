@@ -10,6 +10,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -194,6 +195,66 @@ class SleepDaoTest {
         try {
             assertEquals(1, migrated.sleepDao().getChunks(id).size)
             assertEquals(emptyList<Long>(), migrated.sleepDao().overlappingRecords(0, 1000))
+        } finally {
+            migrated.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun `recording tags persist, filter tagged sessions, and cascade on delete`() = runTest {
+        val tagged = dao.insertSession(session(startedAtEpochMs = 10_000))
+        val plain = dao.insertSession(session(startedAtEpochMs = 20_000))
+        val firstId = dao.insertTag(
+            RecordingTagEntity(
+                sessionId = tagged,
+                timeMs = 90_000,
+                name = "标签1",
+                createdAtEpochMs = 100,
+            ),
+        )
+        dao.insertTag(
+            RecordingTagEntity(
+                sessionId = tagged,
+                timeMs = 30_000,
+                name = "呼噜开始",
+                createdAtEpochMs = 101,
+            ),
+        )
+
+        assertEquals(listOf("呼噜开始", "标签1"), dao.getTags(tagged).map { it.name })
+        assertEquals(listOf(tagged), dao.observeTaggedSessionIds().first())
+        assertTrue(plain !in dao.observeTaggedSessionIds().first())
+
+        dao.renameTag(firstId, "深呼吸")
+        assertEquals("深呼吸", dao.getTags(tagged).last().name)
+
+        dao.deleteWithStages(tagged)
+        assertEquals(emptyList<RecordingTagEntity>(), dao.getTags(tagged))
+        assertEquals(emptyList<Long>(), dao.observeTaggedSessionIds().first())
+    }
+
+    @Test
+    fun `migrate existing recording to version five adds tags without data loss`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val name = "tags-migration-test.db"
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .allowMainThreadQueries()
+            .build()
+        val id = db.sleepDao().insertSession(session())
+        db.sleepDao().insertChunk(chunk(id))
+        db.openHelper.writableDatabase.apply {
+            execSQL("DROP TABLE recording_tags")
+            version = 4
+        }
+        db.close()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(AppDatabase.MIGRATION_4_5)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals(1, migrated.sleepDao().getChunks(id).size)
+            assertEquals(emptyList<RecordingTagEntity>(), migrated.sleepDao().getTags(id))
         } finally {
             migrated.close()
             context.deleteDatabase(name)
