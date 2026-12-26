@@ -118,7 +118,7 @@ fun WaveformEditor(
     var dragOriginMs by remember { mutableStateOf<Long?>(null) }
     var dragPlayheadMs by remember { mutableStateOf<Long?>(null) }
     var dragDeltaPx by remember { mutableStateOf(0f) }
-    var pendingDeleteTag by remember { mutableStateOf<WaveformTag?>(null) }
+    var selectedTag by remember { mutableStateOf<WaveformTag?>(null) }
     val displayedPlayheadMs = dragPlayheadMs ?: playheadMs
 
     LaunchedEffect(playheadMs, isPlaying) {
@@ -356,7 +356,7 @@ fun WaveformEditor(
                     .background(Color(0xE8E5F5F2))
                     .combinedClickable(
                         onClick = { onTagClick(tag) },
-                        onLongClick = { pendingDeleteTag = tag },
+                        onLongClick = { selectedTag = tag },
                     )
                     .padding(
                         horizontal = tagHorizontalPadding,
@@ -377,15 +377,20 @@ fun WaveformEditor(
     }
 }
 
-    pendingDeleteTag?.let { tag ->
+    selectedTag?.let { tag ->
         AlertDialog(
-            onDismissRequest = { pendingDeleteTag = null },
-            title = { Text("删除标签？") },
-            text = { Text("将删除标签「${tag.name}」。录音本身不会受影响。") },
+            onDismissRequest = { selectedTag = null },
+            title = { Text("标签：${tag.name}") },
+            text = {
+                Text(
+                    "录音位置：${TagMarkerLayout.positionText(tag.timeMs)}\n\n" +
+                        "删除只移除这个标签，不会删除录音。",
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        pendingDeleteTag = null
+                        selectedTag = null
                         onTagDelete(tag)
                     },
                 ) {
@@ -393,8 +398,8 @@ fun WaveformEditor(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteTag = null }) {
-                    Text("取消")
+                TextButton(onClick = { selectedTag = null }) {
+                    Text("关闭")
                 }
             },
         )

@@ -27,4 +27,11 @@ class WaveformTagLayoutTest {
         assertEquals(38f, TagMarkerLayout.labelWidth(30f, 4f, 100f), 0f)
         assertEquals(100f, TagMarkerLayout.labelWidth(180f, 4f, 100f), 0f)
     }
+
+    @Test
+    fun `tag detail shows recording position in minutes and seconds`() {
+        assertEquals("第 0 分 00 秒", TagMarkerLayout.positionText(0L))
+        assertEquals("第 1 分 05 秒", TagMarkerLayout.positionText(65_900L))
+        assertEquals("第 73 分 15 秒", TagMarkerLayout.positionText(4_395_000L))
+    }
 }

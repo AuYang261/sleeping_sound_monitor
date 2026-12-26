@@ -27,4 +27,11 @@ object TagMarkerLayout {
     ): Float = (
         kotlin.math.ceil(textWidthPx.toDouble()).toFloat() + horizontalPaddingPx * 2f
         ).coerceAtMost(maxWidthPx)
+
+    fun positionText(timeMs: Long): String {
+        val totalSeconds = timeMs.coerceAtLeast(0L) / 1_000L
+        val minutes = totalSeconds / 60L
+        val seconds = (totalSeconds % 60L).toString().padStart(2, '0')
+        return "第 $minutes 分 $seconds 秒"
+    }
 }
