@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +87,26 @@ fun WaveformEditor(
     val gridColor = Color(0x1F45546B)
     val textColor = Color(0xFF637083)
     val tagColor = Color(0xFF168C7D)
+    val tagFontSize = 9.sp
+    val tagLineHeight = 10.sp
+    val tagHorizontalPadding = 4.dp
+    val tagVerticalPadding = 1.dp
+    val tagMaxWidth = 96.dp
+    val tagLabelWidths = remember(tags, density) {
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = with(density) { tagFontSize.toPx() }
+            typeface = android.graphics.Typeface.DEFAULT
+        }
+        val horizontalPaddingPx = with(density) { tagHorizontalPadding.toPx() }
+        val maxWidthPx = with(density) { tagMaxWidth.toPx() }
+        tags.associate { tag ->
+            tag.id to TagMarkerLayout.labelWidth(
+                textWidthPx = textPaint.measureText(tag.name),
+                horizontalPaddingPx = horizontalPaddingPx,
+                maxWidthPx = maxWidthPx,
+            )
+        }
+    }
     val waveformAxis = remember(waveform) {
         WaveformAxis.fromWaveform(waveform)
     }
@@ -315,25 +336,30 @@ fun WaveformEditor(
         val visibleTags = tags.mapNotNull { tag ->
             TagMarkerLayout.xFor(tag.timeMs, viewport, widthPx)?.let { x -> tag to x }
         }
-        val tagBoxWidthPx = with(density) { 88.dp.toPx() }
         visibleTags.forEachIndexed { index, (tag, centerX) ->
+            val tagBoxWidthPx = tagLabelWidths[tag.id] ?: 0f
             val leftPx = TagMarkerLayout.boxLeft(centerX, tagBoxWidthPx, widthPx)
             Box(
                 modifier = Modifier
                     .offset(
                         x = with(density) { leftPx.toDp() },
-                        y = (4 + (index % 3) * 26).dp,
+                        y = (3 + (index % 3) * 20).dp,
                     )
-                    .width(88.dp)
+                    .widthIn(max = tagMaxWidth)
                     .clip(RoundedCornerShape(6.dp))
                     .background(Color(0xE8E5F5F2))
                     .clickable { onTagClick(tag) }
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                    .padding(
+                        horizontal = tagHorizontalPadding,
+                        vertical = tagVerticalPadding,
+                    ),
             ) {
                 Text(
                     text = tag.name,
                     color = tagColor,
-                    fontSize = 10.sp,
+                    fontSize = tagFontSize,
+                    lineHeight = tagLineHeight,
+                    letterSpacing = 0.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

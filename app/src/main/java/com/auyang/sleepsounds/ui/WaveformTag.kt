@@ -19,4 +19,12 @@ object TagMarkerLayout {
 
     fun boxLeft(centerX: Float, boxWidthPx: Float, containerWidthPx: Float): Float =
         (centerX - boxWidthPx / 2f).coerceIn(0f, (containerWidthPx - boxWidthPx).coerceAtLeast(0f))
+
+    fun labelWidth(
+        textWidthPx: Float,
+        horizontalPaddingPx: Float,
+        maxWidthPx: Float,
+    ): Float = (
+        kotlin.math.ceil(textWidthPx.toDouble()).toFloat() + horizontalPaddingPx * 2f
+        ).coerceAtMost(maxWidthPx)
 }

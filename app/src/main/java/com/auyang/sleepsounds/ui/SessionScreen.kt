@@ -56,6 +56,7 @@ fun SessionScreen(
     onSetContinuousSoundGap: (Long) -> Unit,
     onSeekPlayhead: (Long) -> Unit,
     onTogglePlayback: () -> Unit,
+    onPausePlayback: () -> Unit,
     onSetPlaybackSpeed: (Float) -> Unit,
     onAddTagAtPlayhead: (String?) -> Unit,
     onJumpToTag: (Long) -> Unit,
@@ -217,6 +218,7 @@ fun SessionScreen(
                         )
                         TextButton(
                             onClick = {
+                                onPausePlayback()
                                 tagName = TagNaming.nextDefault(state.tags.map { it.name })
                                 showTagDialog = true
                             },

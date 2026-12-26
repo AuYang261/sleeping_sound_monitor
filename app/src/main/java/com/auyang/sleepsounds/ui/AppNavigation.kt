@@ -113,6 +113,7 @@ fun SleepSoundsApp(
                     onSetContinuousSoundGap = viewModel::setContinuousSoundGapMs,
                     onSeekPlayhead = viewModel::seekPlayhead,
                     onTogglePlayback = viewModel::togglePlayback,
+                    onPausePlayback = viewModel::pausePlayback,
                     onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
                     onAddTagAtPlayhead = viewModel::addTagAtPlayhead,
                     onJumpToTag = viewModel::jumpToTag,

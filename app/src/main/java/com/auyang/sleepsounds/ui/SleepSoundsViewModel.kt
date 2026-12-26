@@ -432,8 +432,7 @@ class SleepSoundsViewModel(
     fun togglePlayback() {
         val state = mutableState.value
         if (state.isPlaying) {
-            playback.pause()
-            mutableState.update { it.copy(isPlaying = false) }
+            pausePlayback()
             return
         }
         if (state.previewLoading) {
@@ -455,6 +454,12 @@ class SleepSoundsViewModel(
         if (playback.playEvents(state.chunks, events) > 0) {
             state.playheadMs?.let(playback::seekToSessionTime)
         }
+    }
+
+    fun pausePlayback() {
+        if (!mutableState.value.isPlaying) return
+        playback.pause()
+        mutableState.update { it.copy(isPlaying = false) }
     }
 
     fun seekPlayhead(sessionTimeMs: Long) {
