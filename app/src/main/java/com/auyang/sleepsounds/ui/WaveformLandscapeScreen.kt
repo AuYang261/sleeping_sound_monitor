@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -33,8 +34,12 @@ fun WaveformLandscapeScreen(
     onSeekPlayhead: (Long) -> Unit,
     onTogglePlayback: () -> Unit,
     onSetPlaybackSpeed: (Float) -> Unit,
+    onJumpToTag: (Long) -> Unit,
 ) {
     val session = state.selectedSession
+    val waveformTags = remember(state.tags) {
+        state.tags.map { tag -> WaveformTag(tag.id, tag.timeMs, tag.name) }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -80,6 +85,8 @@ fun WaveformLandscapeScreen(
                     modifier = Modifier.fillMaxSize(),
                     fillAvailableHeight = true,
                     stages = if (state.showStages) state.stages else emptyList(),
+                    tags = waveformTags,
+                    onTagClick = { tag -> onJumpToTag(tag.timeMs) },
                 )
             }
         }

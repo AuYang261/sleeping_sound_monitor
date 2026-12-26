@@ -26,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +57,8 @@ fun SessionScreen(
     onSeekPlayhead: (Long) -> Unit,
     onTogglePlayback: () -> Unit,
     onSetPlaybackSpeed: (Float) -> Unit,
+    onAddTagAtPlayhead: (String?) -> Unit,
+    onJumpToTag: (Long) -> Unit,
     onDelete: () -> Unit,
     onOpenLandscape: () -> Unit,
 ) {
@@ -83,6 +86,11 @@ fun SessionScreen(
         } ?: 0L
     }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showTagDialog by remember { mutableStateOf(false) }
+    var tagName by remember { mutableStateOf("") }
+    val waveformTags = remember(state.tags) {
+        state.tags.map { tag -> WaveformTag(tag.id, tag.timeMs, tag.name) }
+    }
 
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     LazyColumn(
@@ -187,6 +195,8 @@ fun SessionScreen(
                                 onPlayheadSeek = onSeekPlayhead,
                                 height = editorHeight,
                                 stages = if (hasStages) state.stages else emptyList(),
+                                tags = waveformTags,
+                                onTagClick = { tag -> onJumpToTag(tag.timeMs) },
                             )
                         }
                     }
@@ -205,6 +215,15 @@ fun SessionScreen(
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        TextButton(
+                            onClick = {
+                                tagName = TagNaming.nextDefault(state.tags.map { it.name })
+                                showTagDialog = true
+                            },
+                            enabled = state.playheadMs != null,
+                        ) {
+                            Text("打标签")
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onTogglePlayback, enabled = playbackEnabled, modifier = Modifier.weight(1f)) {
@@ -276,6 +295,36 @@ fun SessionScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) {
+                    Text("取消")
+                }
+            },
+        )
+    }
+
+    if (showTagDialog) {
+        AlertDialog(
+            onDismissRequest = { showTagDialog = false },
+            title = { Text("在当前时间打标签") },
+            text = {
+                OutlinedTextField(
+                    value = tagName,
+                    onValueChange = { tagName = it },
+                    label = { Text("标签名称") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onAddTagAtPlayhead(tagName)
+                        showTagDialog = false
+                    },
+                ) {
+                    Text("保存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTagDialog = false }) {
                     Text("取消")
                 }
             },

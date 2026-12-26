@@ -1,0 +1,22 @@
+package com.auyang.sleepsounds.ui
+
+import com.auyang.sleepsounds.waveform.WaveformViewport
+
+data class WaveformTag(
+    val id: Long,
+    val timeMs: Long,
+    val name: String,
+)
+
+object TagMarkerLayout {
+    fun xFor(timeMs: Long, viewport: WaveformViewport, widthPx: Float): Float? {
+        if (timeMs !in viewport.startMs..viewport.endMs || widthPx <= 0f) return null
+        return (
+            (timeMs - viewport.startMs).toDouble() /
+                viewport.durationMs.toDouble() * widthPx
+            ).toFloat()
+    }
+
+    fun boxLeft(centerX: Float, boxWidthPx: Float, containerWidthPx: Float): Float =
+        (centerX - boxWidthPx / 2f).coerceIn(0f, (containerWidthPx - boxWidthPx).coerceAtLeast(0f))
+}

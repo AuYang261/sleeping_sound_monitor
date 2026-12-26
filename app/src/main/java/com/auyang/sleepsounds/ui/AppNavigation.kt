@@ -112,6 +112,8 @@ fun SleepSoundsApp(
                     onSeekPlayhead = viewModel::seekPlayhead,
                     onTogglePlayback = viewModel::togglePlayback,
                     onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
+                    onAddTagAtPlayhead = viewModel::addTagAtPlayhead,
+                    onJumpToTag = viewModel::jumpToTag,
                     onDelete = {
                         viewModel.deleteSelectedSession {
                             navController.popBackStack(Routes.HOME, inclusive = false)
@@ -147,6 +149,7 @@ fun SleepSoundsApp(
                     onSeekPlayhead = viewModel::seekPlayhead,
                     onTogglePlayback = viewModel::togglePlayback,
                     onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
+                    onJumpToTag = viewModel::jumpToTag,
                 )
             }
         }

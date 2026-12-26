@@ -2,6 +2,8 @@ package com.auyang.sleepsounds.ui
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.Orientation
@@ -17,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -40,6 +45,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.waveform.WaveformData
 import com.auyang.sleepsounds.waveform.WaveformViewport
@@ -60,6 +67,8 @@ fun WaveformEditor(
     height: Dp = 260.dp,
     fillAvailableHeight: Boolean = false,
     stages: List<StageSpan> = emptyList(),
+    tags: List<WaveformTag> = emptyList(),
+    onTagClick: (WaveformTag) -> Unit = {},
 ) {
     val totalDuration = durationMs.coerceAtLeast(1)
     var viewport by remember(totalDuration) {
@@ -76,6 +85,7 @@ fun WaveformEditor(
     val eventOutlineColor = Color(0xFF405A88)
     val gridColor = Color(0x1F45546B)
     val textColor = Color(0xFF637083)
+    val tagColor = Color(0xFF168C7D)
     val waveformAxis = remember(waveform) {
         WaveformAxis.fromWaveform(waveform)
     }
@@ -172,6 +182,22 @@ fun WaveformEditor(
                 color = eventOutlineColor,
                 style = Stroke(width = 2f),
             )
+
+            tags.forEach { tag ->
+                val x = TagMarkerLayout.xFor(tag.timeMs, viewport, size.width)
+                    ?: return@forEach
+                drawLine(
+                    color = tagColor,
+                    start = Offset(x, 0f),
+                    end = Offset(x, size.height),
+                    strokeWidth = 2f,
+                )
+                drawCircle(
+                    color = tagColor,
+                    radius = 5f,
+                    center = Offset(x, 5f),
+                )
+            }
 
             displayedPlayheadMs?.let { playhead ->
                 if (playhead in viewport.startMs..viewport.endMs) {
@@ -285,6 +311,34 @@ fun WaveformEditor(
                         ),
                 )
             }
+
+        val visibleTags = tags.mapNotNull { tag ->
+            TagMarkerLayout.xFor(tag.timeMs, viewport, widthPx)?.let { x -> tag to x }
+        }
+        val tagBoxWidthPx = with(density) { 88.dp.toPx() }
+        visibleTags.forEachIndexed { index, (tag, centerX) ->
+            val leftPx = TagMarkerLayout.boxLeft(centerX, tagBoxWidthPx, widthPx)
+            Box(
+                modifier = Modifier
+                    .offset(
+                        x = with(density) { leftPx.toDp() },
+                        y = (4 + (index % 3) * 26).dp,
+                    )
+                    .width(88.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xE8E5F5F2))
+                    .clickable { onTagClick(tag) }
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = tag.name,
+                    color = tagColor,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
