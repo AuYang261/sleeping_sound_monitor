@@ -35,6 +35,7 @@ fun WaveformLandscapeScreen(
     onTogglePlayback: () -> Unit,
     onSetPlaybackSpeed: (Float) -> Unit,
     onJumpToTag: (Long) -> Unit,
+    onDeleteTag: (Long) -> Unit,
 ) {
     val session = state.selectedSession
     val waveformTags = remember(state.tags) {
@@ -87,6 +88,7 @@ fun WaveformLandscapeScreen(
                     stages = if (state.showStages) state.stages else emptyList(),
                     tags = waveformTags,
                     onTagClick = { tag -> onJumpToTag(tag.timeMs) },
+                    onTagDelete = { tag -> onDeleteTag(tag.id) },
                 )
             }
         }

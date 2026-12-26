@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -34,6 +33,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,16 +65,29 @@ fun SessionScreen(
     onSetPlaybackSpeed: (Float) -> Unit,
     onAddTagAtPlayhead: (String?) -> Unit,
     onJumpToTag: (Long) -> Unit,
-    onExportSession: (Uri) -> Unit,
+    onDeleteTag: (Long) -> Unit,
+    onPrepareExport: () -> Unit,
+    onConsumeExportReady: () -> Unit,
+    onSaveExport: (Uri) -> Unit,
+    onCancelExport: () -> Unit,
     onDelete: () -> Unit,
     onOpenLandscape: () -> Unit,
 ) {
     val session = state.selectedSession
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("audio/mp4"),
-    ) { uri -> if (uri != null) onExportSession(uri) }
+    ) { uri -> if (uri != null) onSaveExport(uri) else onCancelExport() }
     val exportFileName = remember(session?.id, session?.startedAtEpochMs) {
         session?.let { RecordingExport.suggestedFileName(it) } ?: "夜声录音.m4a"
+    }
+    LaunchedEffect(state.exportReady) {
+        if (state.exportReady) {
+            exportLauncher.launch(exportFileName)
+            onConsumeExportReady()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose(onCancelExport)
     }
     val playbackEvents = remember(state.previewEventCount, state.settingsDirty, state.previewEvents, state.events) {
         if (state.previewEventCount != null || state.settingsDirty) {
@@ -135,8 +149,20 @@ fun SessionScreen(
                         )
                     }
                 }
-                IconButton(onClick = onOpenLandscape) {
-                    Icon(Icons.Default.Fullscreen, contentDescription = "横屏查看波形")
+                TextButton(
+                    onClick = onPrepareExport,
+                    enabled = state.chunks.isNotEmpty() &&
+                        !state.exportPreparing &&
+                        !state.exportReady &&
+                        !state.exportSaving,
+                ) {
+                    Text(
+                        if (state.exportPreparing || state.exportSaving) {
+                            "导出中"
+                        } else {
+                            "导出"
+                        },
+                    )
                 }
                 IconButton(onClick = { confirmDelete = true }) {
                     Icon(Icons.Default.Delete, contentDescription = "删除录音")
@@ -209,6 +235,7 @@ fun SessionScreen(
                                 stages = if (hasStages) state.stages else emptyList(),
                                 tags = waveformTags,
                                 onTagClick = { tag -> onJumpToTag(tag.timeMs) },
+                                onTagDelete = { tag -> onDeleteTag(tag.id) },
                             )
                         }
                     }
@@ -227,11 +254,8 @@ fun SessionScreen(
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        TextButton(
-                            onClick = { exportLauncher.launch(exportFileName) },
-                            enabled = state.chunks.isNotEmpty(),
-                        ) {
-                            Text("导出")
+                        TextButton(onClick = onOpenLandscape) {
+                            Text("横屏")
                         }
                         TextButton(
                             onClick = {

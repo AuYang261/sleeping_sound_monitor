@@ -79,7 +79,15 @@ data class SleepUiState(
     val playbackSpeed: Float = 1f,
     val analysisProgressBySession: Map<Long, Int> = emptyMap(),
     val auditionActive: Boolean = false,
+    val exportPreparing: Boolean = false,
+    val exportReady: Boolean = false,
+    val exportSaving: Boolean = false,
     val message: String? = null,
+)
+
+private data class PreparedSessionExport(
+    val sessionId: Long,
+    val file: File,
 )
 
 class SleepSoundsViewModel(
@@ -114,6 +122,7 @@ class SleepSoundsViewModel(
     private var auditionPlayer: MediaPlayer? = null
     private var auditionFile: File? = null
     private var sessionExportJob: Job? = null
+    private var preparedExport: PreparedSessionExport? = null
 
     init {
         updatePermissions(app)
@@ -192,6 +201,7 @@ class SleepSoundsViewModel(
     }
 
     fun selectSession(sessionId: Long) {
+        if (preparedExport?.sessionId != sessionId) cancelPreparedSessionExport()
         selectedSessionId = sessionId
         detailJob?.cancel()
         detailJob = viewModelScope.launch {
@@ -385,8 +395,12 @@ class SleepSoundsViewModel(
     }
 
     fun deleteTag(tagId: Long) {
+        val tagName = mutableState.value.tags.firstOrNull { it.id == tagId }?.name
         viewModelScope.launch {
             runCatching { repository.deleteTag(tagId) }
+                .onSuccess {
+                    if (tagName != null) showMessage("已删除标签：$tagName")
+                }
                 .onFailure { showMessage("标签删除失败") }
         }
     }
@@ -399,12 +413,12 @@ class SleepSoundsViewModel(
         mutableState.update { it.copy(onlyTaggedSessions = !it.onlyTaggedSessions) }
     }
 
-    fun exportSelectedSession(destinationUri: Uri) {
-        if (sessionExportJob?.isActive == true) {
+    fun prepareSelectedSessionExport() {
+        val state = mutableState.value
+        if (sessionExportJob?.isActive == true || preparedExport != null) {
             showMessage("正在导出，请稍候")
             return
         }
-        val state = mutableState.value
         val session = state.selectedSession ?: return
         if (state.chunks.isEmpty()) {
             showMessage("录音没有可导出的音频")
@@ -412,18 +426,64 @@ class SleepSoundsViewModel(
         }
         val chunks = state.chunks
         sessionExportJob = viewModelScope.launch {
+            mutableState.update {
+                it.copy(exportPreparing = true, exportReady = false, exportSaving = false)
+            }
             try {
-                sessionExportWriter.export(
-                    destinationUri = destinationUri,
+                val file = sessionExportWriter.prepare(
                     sessionDir = repository.sessionDirectory(session.id),
                     chunks = chunks,
                 )
+                preparedExport = PreparedSessionExport(session.id, file)
+                mutableState.update { it.copy(exportPreparing = false, exportReady = true) }
+            } catch (error: CancellationException) {
+                mutableState.update { it.copy(exportPreparing = false, exportReady = false) }
+                throw error
+            } catch (error: Exception) {
+                mutableState.update { it.copy(exportPreparing = false, exportReady = false) }
+                showMessage(error.message ?: "导出录音失败")
+            }
+        }
+    }
+
+    fun consumeExportReady() {
+        mutableState.update { it.copy(exportReady = false) }
+    }
+
+    fun savePreparedSessionExport(destinationUri: Uri) {
+        val prepared = preparedExport ?: run {
+            showMessage("导出准备已失效，请重试")
+            return
+        }
+        if (sessionExportJob?.isActive == true) {
+            showMessage("正在导出，请稍候")
+            return
+        }
+        sessionExportJob = viewModelScope.launch {
+            mutableState.update { it.copy(exportSaving = true) }
+            try {
+                sessionExportWriter.save(prepared.file, destinationUri)
                 showMessage("已导出录音")
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 showMessage(error.message ?: "导出录音失败")
+            } finally {
+                prepared.file.delete()
+                if (preparedExport === prepared) preparedExport = null
+                mutableState.update {
+                    it.copy(exportPreparing = false, exportReady = false, exportSaving = false)
+                }
             }
+        }
+    }
+
+    fun cancelPreparedSessionExport() {
+        sessionExportJob?.cancel()
+        preparedExport?.file?.delete()
+        preparedExport = null
+        mutableState.update {
+            it.copy(exportPreparing = false, exportReady = false, exportSaving = false)
         }
     }
 
@@ -565,6 +625,7 @@ class SleepSoundsViewModel(
         auditionPlayer?.release()
         auditionFile?.delete()
         sessionExportJob?.cancel()
+        preparedExport?.file?.delete()
         playback.release()
         super.onCleared()
     }

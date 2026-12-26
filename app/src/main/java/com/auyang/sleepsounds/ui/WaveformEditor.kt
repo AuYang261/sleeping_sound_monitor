@@ -2,8 +2,9 @@ package com.auyang.sleepsounds.ui
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.Orientation
@@ -47,12 +48,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.style.TextOverflow
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.waveform.WaveformData
 import com.auyang.sleepsounds.waveform.WaveformViewport
 import kotlin.math.roundToLong
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WaveformEditor(
     waveform: WaveformData?,
@@ -70,6 +74,7 @@ fun WaveformEditor(
     stages: List<StageSpan> = emptyList(),
     tags: List<WaveformTag> = emptyList(),
     onTagClick: (WaveformTag) -> Unit = {},
+    onTagDelete: (WaveformTag) -> Unit = {},
 ) {
     val totalDuration = durationMs.coerceAtLeast(1)
     var viewport by remember(totalDuration) {
@@ -113,6 +118,7 @@ fun WaveformEditor(
     var dragOriginMs by remember { mutableStateOf<Long?>(null) }
     var dragPlayheadMs by remember { mutableStateOf<Long?>(null) }
     var dragDeltaPx by remember { mutableStateOf(0f) }
+    var pendingDeleteTag by remember { mutableStateOf<WaveformTag?>(null) }
     val displayedPlayheadMs = dragPlayheadMs ?: playheadMs
 
     LaunchedEffect(playheadMs, isPlaying) {
@@ -348,7 +354,10 @@ fun WaveformEditor(
                     .widthIn(max = tagMaxWidth)
                     .clip(RoundedCornerShape(6.dp))
                     .background(Color(0xE8E5F5F2))
-                    .clickable { onTagClick(tag) }
+                    .combinedClickable(
+                        onClick = { onTagClick(tag) },
+                        onLongClick = { pendingDeleteTag = tag },
+                    )
                     .padding(
                         horizontal = tagHorizontalPadding,
                         vertical = tagVerticalPadding,
@@ -368,6 +377,28 @@ fun WaveformEditor(
     }
 }
 
+    pendingDeleteTag?.let { tag ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteTag = null },
+            title = { Text("删除标签？") },
+            text = { Text("将删除标签「${tag.name}」。录音本身不会受影响。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteTag = null
+                        onTagDelete(tag)
+                    },
+                ) {
+                    Text("删除")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteTag = null }) {
+                    Text("取消")
+                }
+            },
+        )
+    }
 }
 
 private fun timeToX(
