@@ -1,5 +1,8 @@
 package com.auyang.sleepsounds.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
+import com.auyang.sleepsounds.playback.RecordingExport
 import com.auyang.sleepsounds.sleep.StageSpan
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -60,10 +64,17 @@ fun SessionScreen(
     onSetPlaybackSpeed: (Float) -> Unit,
     onAddTagAtPlayhead: (String?) -> Unit,
     onJumpToTag: (Long) -> Unit,
+    onExportSession: (Uri) -> Unit,
     onDelete: () -> Unit,
     onOpenLandscape: () -> Unit,
 ) {
     val session = state.selectedSession
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("audio/mp4"),
+    ) { uri -> if (uri != null) onExportSession(uri) }
+    val exportFileName = remember(session?.id, session?.startedAtEpochMs) {
+        session?.let { RecordingExport.suggestedFileName(it) } ?: "夜声录音.m4a"
+    }
     val playbackEvents = remember(state.previewEventCount, state.settingsDirty, state.previewEvents, state.events) {
         if (state.previewEventCount != null || state.settingsDirty) {
             state.previewEvents
@@ -216,6 +227,12 @@ fun SessionScreen(
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        TextButton(
+                            onClick = { exportLauncher.launch(exportFileName) },
+                            enabled = state.chunks.isNotEmpty(),
+                        ) {
+                            Text("导出")
+                        }
                         TextButton(
                             onClick = {
                                 onPausePlayback()

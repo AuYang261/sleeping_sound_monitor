@@ -77,7 +77,6 @@ fun SleepSoundsApp(
                     },
                     onToggleAudition = viewModel::startOrFinishAudition,
                     onToggleTaggedFilter = viewModel::toggleTaggedFilter,
-                    onExportDay = viewModel::exportDay,
                     onLeave = viewModel::cancelAuditionForNavigation,
                 )
             }
@@ -117,6 +116,7 @@ fun SleepSoundsApp(
                     onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
                     onAddTagAtPlayhead = viewModel::addTagAtPlayhead,
                     onJumpToTag = viewModel::jumpToTag,
+                    onExportSession = viewModel::exportSelectedSession,
                     onDelete = {
                         viewModel.deleteSelectedSession {
                             navController.popBackStack(Routes.HOME, inclusive = false)

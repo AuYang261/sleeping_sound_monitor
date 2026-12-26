@@ -1,10 +1,10 @@
-# 录音标签与按天导出 Implementation Plan
+# 录音标签与单次录音导出 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** 支持录音时间点命名标签、标签跳转与主页筛选，并按日期把每次录音导出为独立 M4A。
+**Goal:** 支持录音时间点命名标签、标签跳转与主页筛选，并在波形页把当前这一次录音导出为完整 M4A。
 
-**Architecture:** Room v5 新增 `recording_tags`；ViewModel 合并会话标签和全局已标记会话 ID；波形顶部渲染标签覆盖层并复用播放定位；导出通过 SAF 目录树和现有 MediaExtractor/MediaMuxer 全分块封装。
+**Architecture:** Room v5 新增 `recording_tags`；ViewModel 合并会话标签和全局已标记会话 ID；波形顶部渲染标签覆盖层并复用播放定位；导出通过系统文件创建界面和现有 MediaExtractor/MediaMuxer 全分块封装。
 
 **Tech Stack:** Kotlin、Jetpack Compose、Room、Media3、MediaExtractor/MediaMuxer、DocumentFile、JUnit/Robolectric。
 
@@ -13,8 +13,8 @@
 ## Global Constraints
 
 - 不修改原始录音文件。
-- 每次录音导出为一个 M4A，不把同一天多次录音拼成单文件。
-- 日期按录音开始时间的本地日期归属。
+- 每次只导出当前打开的录音，不合并其他会话。
+- 导出完整原声，不只导出阈值筛选出的有声片段。
 - 标签名默认“标签N”，用户可编辑；删除会话级联删除标签。
 - 保持已有睡眠分期 v4 数据与界面。
 
@@ -62,13 +62,13 @@
 
 ### Task 4: 每次录音完整 M4A 导出
 
-**Files:** `playback/ClipExporter.kt`, `playback/DayExportPlanner.kt`, tests
+**Files:** `playback/ClipExporter.kt`, `playback/RecordingExport.kt`, `playback/SessionExportWriter.kt`, tests
 
-**Interfaces:** `ClipExporter.exportSession(sessionDir,chunks,fileName,destinationFile)`, `DayExportPlanner.sessionsForDate(...)`, `dayExportFileName(...)`
+**Interfaces:** `ClipExporter.exportSession(sessionDir,chunks,destinationFile)`, `RecordingExport.suggestedFileName(...)`, `SessionExportWriter.export(...)`
 
-- [ ] 测试按本地日期选择会话、文件名和空日期拒绝。
+- [ ] 测试当前会话建议文件名。
 - [ ] 测试全部分块时间戳映射及格式不兼容错误。
-- [ ] 实现日期筛选、全录音封装和 SAF 多文件写入器。
+- [ ] 实现完整录音封装和系统文件保存写入器。
 - [ ] 跑测试并提交。
 
 ### Task 5: 主页筛选与导出入口
@@ -76,6 +76,6 @@
 **Files:** `ui/HomeScreen.kt`, `ui/AppNavigation.kt`, `ui/SleepSoundsViewModel.kt`, docs
 
 - [ ] 实现“仅看有标签”筛选和空结果提示。
-- [ ] 实现日期选择器、目录选择器及逐会话导出，成功后提示文件数和失败数。
+- [ ] 在会话波形页实现「导出」按钮、系统保存界面和单次录音导出，成功或失败后给出提示。
 - [ ] 更新使用文档并运行全量构建、测试、Lint。
 - [ ] 提交、打标签、推送，并安装到可用设备。
