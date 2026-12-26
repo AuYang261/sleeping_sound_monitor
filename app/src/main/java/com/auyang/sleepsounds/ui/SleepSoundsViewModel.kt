@@ -34,6 +34,8 @@ import com.auyang.sleepsounds.recording.RecorderUiState
 import com.auyang.sleepsounds.recording.StartResult
 import com.auyang.sleepsounds.waveform.WaveformData
 import com.auyang.sleepsounds.waveform.WaveformLoader
+import com.auyang.sleepsounds.sleep.StageSpan
+import com.auyang.sleepsounds.sleep.relativeTo
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,6 +49,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class SleepUiState(
+    val sleepRecords: List<StageSpan> = emptyList(),
+    val stages: List<StageSpan> = emptyList(),
+    val showStages: Boolean = true,
     val audioPermission: Boolean = false,
     val notificationPermission: Boolean = false,
     val recorder: RecorderUiState = RecorderUiState(),
@@ -180,9 +185,10 @@ class SleepSoundsViewModel(
                 repository.observeSession(sessionId),
                 repository.observeChunks(sessionId),
                 repository.observeEvents(sessionId),
-            ) { session, chunks, events ->
-                Triple(session, chunks, events)
-            }.collect { (session, chunks, events) ->
+            ) { session, chunks, events -> Triple(session, chunks, events) }
+                .combine(repository.observeStages(sessionId)) { detail, records -> detail to records }
+                .collect { (detail, records) ->
+                val (session, chunks, events) = detail
                 val sessionChanged = mutableState.value.selectedSession?.id != sessionId
                 if (sessionChanged) {
                     playback.clear()
@@ -206,6 +212,10 @@ class SleepSoundsViewModel(
                     )
                     it.copy(
                         selectedSession = session,
+                        sleepRecords = records,
+                        stages = if (session == null) emptyList() else
+                            records.relativeTo(session.startedAtEpochMs, session.totalDurationMs),
+                        showStages = sessionChanged || it.showStages,
                         chunks = chunks,
                         events = events,
                         waveform = if (sessionChanged) null else it.waveform,
@@ -295,6 +305,32 @@ class SleepSoundsViewModel(
     fun setEventLabel(eventId: Long, label: SoundLabel) {
         viewModelScope.launch {
             repository.setEventLabel(eventId, label)
+        }
+    }
+
+    fun toggleStages() {
+        mutableState.update { it.copy(showStages = !it.showStages) }
+    }
+
+    fun saveStages(sessionId: Long, spans: List<StageSpan>, replace: Long?) {
+        viewModelScope.launch {
+            try {
+                repository.saveStages(sessionId, spans, replace)
+                mutableState.update { it.copy(showStages = true) }
+                showMessage("已保存分期，时间重叠的录音会自动匹配")
+            } catch (e: Exception) {
+                showMessage("保存失败，请检查睡眠日期和录音时段是否重叠")
+            }
+        }
+    }
+
+    fun removeStages(recordMs: Long) {
+        viewModelScope.launch {
+            try {
+                repository.removeStages(recordMs)
+            } catch (e: Exception) {
+                showMessage("未能移除睡眠分期")
+            }
         }
     }
 

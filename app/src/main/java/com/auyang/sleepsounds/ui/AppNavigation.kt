@@ -103,6 +103,9 @@ fun SleepSoundsApp(
                 }
                 SessionScreen(
                     state = state,
+                    onSaveStages = viewModel::saveStages,
+                    onRemoveStages = viewModel::removeStages,
+                    onToggleStages = viewModel::toggleStages,
                     onBack = { navController.popBackStack() },
                     onSetThreshold = viewModel::setThresholdLevel,
                     onSetContinuousSoundGap = viewModel::setContinuousSoundGapMs,

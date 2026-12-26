@@ -8,6 +8,9 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import com.auyang.sleepsounds.sleep.StageSpan
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,6 +59,7 @@ fun WaveformEditor(
     modifier: Modifier = Modifier,
     height: Dp = 260.dp,
     fillAvailableHeight: Boolean = false,
+    stages: List<StageSpan> = emptyList(),
 ) {
     val totalDuration = durationMs.coerceAtLeast(1)
     var viewport by remember(totalDuration) {
@@ -92,7 +96,12 @@ fun WaveformEditor(
     } else {
         modifier.fillMaxWidth().height(height)
     }
-    BoxWithConstraints(modifier = sizedModifier.clipToBounds()) {
+    Column(sizedModifier) {
+        if (stages.isNotEmpty()) {
+            if (fillAvailableHeight) Spacer(Modifier.height(58.dp))
+            StageTrack(stages, viewport, displayedPlayheadMs)
+        }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().clipToBounds()) {
         val heightPx = with(density) { maxHeight.toPx() }
         val widthPx = with(density) { maxWidth.toPx() }
         val thresholdY = waveformAxis.dbfsToY(latestThreshold, heightPx)
@@ -190,7 +199,9 @@ fun WaveformEditor(
                     textSize = labelTextSize
                     typeface = android.graphics.Typeface.DEFAULT_BOLD
                 }
-                val textWidth = paint.measureText(label)
+                val stage = stages.find { playhead in it.startMs until it.endMs }?.stage
+                val caption = if (stage == null) label else "$label · ${stage.title}"
+                val textWidth = paint.measureText(caption)
                 val horizontalPadding = 6f
                 val labelWidth = textWidth + horizontalPadding * 2
                 val labelHeight = labelTextSize + 8f
@@ -203,7 +214,7 @@ fun WaveformEditor(
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f),
                 )
                 drawContext.canvas.nativeCanvas.drawText(
-                    label,
+                    caption,
                     left + horizontalPadding,
                     top + labelTextSize + 1f,
                     paint,
@@ -275,6 +286,8 @@ fun WaveformEditor(
                 )
             }
     }
+}
+
 }
 
 private fun timeToX(

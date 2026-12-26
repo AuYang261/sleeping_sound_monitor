@@ -79,6 +79,7 @@ fun WaveformLandscapeScreen(
                     onPlayheadSeek = onSeekPlayhead,
                     modifier = Modifier.fillMaxSize(),
                     fillAvailableHeight = true,
+                    stages = if (state.showStages) state.stages else emptyList(),
                 )
             }
         }

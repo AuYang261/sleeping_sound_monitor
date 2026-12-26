@@ -6,9 +6,55 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import com.auyang.sleepsounds.sleep.StageSpan
 
 @Dao
 interface SleepDao {
+    @Query("""
+        SELECT * FROM sleep_stages WHERE recordMs IN (
+            SELECT s.recordMs FROM sleep_stages s JOIN sleep_sessions a
+            ON s.startMs < a.startedAtEpochMs + a.totalDurationMs AND s.endMs > a.startedAtEpochMs
+            WHERE a.id = :sessionId
+        ) ORDER BY startMs
+    """)
+    fun observeStages(sessionId: Long): Flow<List<StageSpan>>
+
+    @Insert
+    suspend fun insertStages(spans: List<StageSpan>)
+
+    @Query("DELETE FROM sleep_stages WHERE recordMs = :recordMs")
+    suspend fun removeStages(recordMs: Long)
+
+    @Query("SELECT DISTINCT recordMs FROM sleep_stages WHERE startMs < :until AND endMs > :from")
+    suspend fun overlappingRecords(from: Long, until: Long): List<Long>
+
+    @Transaction
+    suspend fun saveStages(sessionId: Long, spans: List<StageSpan>, replace: Long?) {
+        val session = requireNotNull(getSession(sessionId))
+        val start = spans.first().startMs
+        val end = spans.last().endMs
+        require(start < session.startedAtEpochMs + session.totalDurationMs && end > session.startedAtEpochMs)
+        require(spans.all { it.recordMs == start && it.startMs < it.endMs })
+        require(spans.zipWithNext().all { (a, b) -> a.endMs == b.startMs })
+        require(overlappingRecords(start, end).all { it == replace }) { "与另一份分期重叠，请核对日期" }
+        replace?.let { removeStages(it) }
+        insertStages(spans)
+    }
+
+    @Query("""
+        DELETE FROM sleep_stages WHERE recordMs NOT IN (
+            SELECT s.recordMs FROM sleep_stages s JOIN sleep_sessions a
+            ON s.startMs < a.startedAtEpochMs + a.totalDurationMs AND s.endMs > a.startedAtEpochMs
+        )
+    """)
+    suspend fun removeOrphanStages()
+
+    @Transaction
+    suspend fun deleteWithStages(sessionId: Long) {
+        deleteSession(sessionId)
+        removeOrphanStages()
+    }
+
     @Insert
     suspend fun insertSession(session: SleepSessionEntity): Long
 

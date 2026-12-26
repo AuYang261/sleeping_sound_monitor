@@ -5,6 +5,7 @@ import com.auyang.sleepsounds.audio.SoundEvent
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import com.auyang.sleepsounds.sleep.StageSpan
 
 data class RestoredSession(
     val session: SleepSessionEntity?,
@@ -16,6 +17,13 @@ class SleepRepository(
     private val dao: SleepDao,
 ) {
     val sessions: Flow<List<SleepSessionEntity>> = dao.observeSessions()
+
+    fun observeStages(sessionId: Long) = dao.observeStages(sessionId)
+
+    suspend fun saveStages(sessionId: Long, spans: List<StageSpan>, replace: Long?) =
+        dao.saveStages(sessionId, spans, replace)
+
+    suspend fun removeStages(recordMs: Long) = dao.removeStages(recordMs)
 
     fun observeChunks(sessionId: Long): Flow<List<AudioChunkEntity>> =
         dao.observeChunks(sessionId)
@@ -167,7 +175,7 @@ class SleepRepository(
         if (directory.exists() && !directory.deleteRecursively()) {
             throw IOException("无法删除录音文件，请稍后重试")
         }
-        dao.deleteSession(sessionId)
+        dao.deleteWithStages(sessionId)
     }
 
     fun sessionDirectory(sessionId: Long): File =

@@ -2,6 +2,9 @@ package com.auyang.sleepsounds.data
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.auyang.sleepsounds.sleep.Stage
+import com.auyang.sleepsounds.sleep.StageSpan
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -156,6 +159,45 @@ class SleepDaoTest {
         val restored = dao.getSession(sessionId)
         assertEquals(73, restored?.thresholdLevel)
         assertEquals(12_300L, restored?.continuousSoundGapMs)
+    }
+
+    @Test fun sharedNightIsReplacedAtomicallyAndRemovedAfterLastRecording() = runTest {
+        val a = dao.insertSession(session(0).copy(totalDurationMs = 120000))
+        val b = dao.insertSession(session(120000).copy(totalDurationMs = 60000))
+        val night = listOf(StageSpan(0, 0, 120000, Stage.LIGHT), StageSpan(0, 120000, 180000, Stage.AWAKE))
+        dao.saveStages(a, night, null)
+        assertEquals(night, dao.observeStages(b).first())
+        val replacement = listOf(StageSpan(0, 0, 180000, Stage.DEEP))
+        val blocked = runCatching { dao.saveStages(a, replacement, null) }
+        assertNotNull(blocked.exceptionOrNull())
+        assertEquals(night, dao.observeStages(a).first())
+        dao.saveStages(a, replacement, 0)
+        dao.deleteWithStages(a)
+        assertEquals(replacement, dao.observeStages(b).first())
+        dao.deleteWithStages(b)
+        assertEquals(emptyList<Long>(), dao.overlappingRecords(0, 180000))
+    }
+
+    @Test fun migrateExistingRecordingToVersionFour() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val name = "stages-migration-test.db"
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).allowMainThreadQueries().build()
+        val id = db.sleepDao().insertSession(session())
+        db.sleepDao().insertChunk(chunk(id))
+        db.openHelper.writableDatabase.apply {
+            execSQL("DROP TABLE sleep_stages")
+            version = 3
+        }
+        db.close()
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(AppDatabase.MIGRATION_3_4).allowMainThreadQueries().build()
+        try {
+            assertEquals(1, migrated.sleepDao().getChunks(id).size)
+            assertEquals(emptyList<Long>(), migrated.sleepDao().overlappingRecords(0, 1000))
+        } finally {
+            migrated.close()
+            context.deleteDatabase(name)
+        }
     }
 
     private fun session(
