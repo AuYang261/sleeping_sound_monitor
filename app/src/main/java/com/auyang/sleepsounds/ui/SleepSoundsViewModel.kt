@@ -24,6 +24,7 @@ import com.auyang.sleepsounds.audio.SoundEvent
 import com.auyang.sleepsounds.audio.ThresholdScale
 import com.auyang.sleepsounds.audio.WaveformEnvelopeSmoother
 import com.auyang.sleepsounds.data.AudioChunkEntity
+import com.auyang.sleepsounds.data.RecordingTagEntity
 import com.auyang.sleepsounds.data.SessionState
 import com.auyang.sleepsounds.data.SleepSessionEntity
 import com.auyang.sleepsounds.data.SoundEventEntity
@@ -37,6 +38,7 @@ import com.auyang.sleepsounds.waveform.WaveformLoader
 import com.auyang.sleepsounds.sleep.StageSpan
 import com.auyang.sleepsounds.sleep.relativeTo
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -57,6 +59,9 @@ data class SleepUiState(
     val recorder: RecorderUiState = RecorderUiState(),
     val sessions: List<SleepSessionEntity> = emptyList(),
     val selectedSession: SleepSessionEntity? = null,
+    val tags: List<RecordingTagEntity> = emptyList(),
+    val taggedSessionIds: Set<Long> = emptySet(),
+    val onlyTaggedSessions: Boolean = false,
     val chunks: List<AudioChunkEntity> = emptyList(),
     val events: List<SoundEventEntity> = emptyList(),
     val thresholdLevel: Int = 50,
@@ -116,6 +121,11 @@ class SleepSoundsViewModel(
         viewModelScope.launch {
             recorder.state.collect { recorderState ->
                 mutableState.update { it.copy(recorder = recorderState) }
+            }
+        }
+        viewModelScope.launch {
+            repository.observeTaggedSessionIds().collect { ids ->
+                mutableState.update { it.copy(taggedSessionIds = ids.toSet()) }
             }
         }
         viewModelScope.launch {
@@ -187,7 +197,10 @@ class SleepSoundsViewModel(
                 repository.observeEvents(sessionId),
             ) { session, chunks, events -> Triple(session, chunks, events) }
                 .combine(repository.observeStages(sessionId)) { detail, records -> detail to records }
-                .collect { (detail, records) ->
+                .combine(repository.observeTags(sessionId)) { stageDetail, tags ->
+                    Triple(stageDetail.first, stageDetail.second, tags)
+                }
+                .collect { (detail, records, tags) ->
                 val (session, chunks, events) = detail
                 val sessionChanged = mutableState.value.selectedSession?.id != sessionId
                 if (sessionChanged) {
@@ -212,6 +225,7 @@ class SleepSoundsViewModel(
                     )
                     it.copy(
                         selectedSession = session,
+                        tags = tags,
                         sleepRecords = records,
                         stages = if (session == null) emptyList() else
                             records.relativeTo(session.startedAtEpochMs, session.totalDurationMs),
@@ -334,6 +348,53 @@ class SleepSoundsViewModel(
         }
     }
 
+    fun addTagAtPlayhead(rawName: String?) {
+        val state = mutableState.value
+        val session = state.selectedSession ?: return
+        val timeMs = state.playheadMs ?: run {
+            showMessage("请先播放或拖动播放头到要标记的位置")
+            return
+        }
+        val name = TagNaming.clean(rawName)
+            ?: TagNaming.nextDefault(state.tags.map { it.name })
+        viewModelScope.launch {
+            try {
+                repository.addTag(
+                    sessionId = session.id,
+                    timeMs = timeMs,
+                    name = name,
+                    createdAtEpochMs = Instant.now().toEpochMilli(),
+                )
+                showMessage("已添加标签：$name")
+            } catch (_: Exception) {
+                showMessage("标签保存失败")
+            }
+        }
+    }
+
+    fun renameTag(tagId: Long, rawName: String?) {
+        val name = TagNaming.clean(rawName) ?: return
+        viewModelScope.launch {
+            runCatching { repository.renameTag(tagId, name) }
+                .onFailure { showMessage("标签改名失败") }
+        }
+    }
+
+    fun deleteTag(tagId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.deleteTag(tagId) }
+                .onFailure { showMessage("标签删除失败") }
+        }
+    }
+
+    fun jumpToTag(timeMs: Long) {
+        seekPlayhead(timeMs)
+    }
+
+    fun toggleTaggedFilter() {
+        mutableState.update { it.copy(onlyTaggedSessions = !it.onlyTaggedSessions) }
+    }
+
     fun togglePlayback() {
         val state = mutableState.value
         if (state.isPlaying) {
@@ -357,7 +418,9 @@ class SleepSoundsViewModel(
             showMessage("当前检测参数下没有可播放的有声片段")
             return
         }
-        playback.playEvents(state.chunks, events)
+        if (playback.playEvents(state.chunks, events) > 0) {
+            state.playheadMs?.let(playback::seekToSessionTime)
+        }
     }
 
     fun seekPlayhead(sessionTimeMs: Long) {
